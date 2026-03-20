@@ -40,6 +40,15 @@ export const ContentSharingWidget = () => {
     }
   }, []);
 
+  // Close popout when the parent window is closed or navigated away
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      closePopout();
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [closePopout]);
+
   // Register the widget
   useEffect(() => {
     const fetchWidget = async () => {
@@ -153,6 +162,10 @@ export const ContentSharingWidget = () => {
         { type: "set-presenting-state", isPresenting },
         "*",
       );
+    }
+    // Disable live sharing when presentation is stopped
+    if (!isPresenting) {
+      liveSharingRef.current = false;
     }
   }, [isPresenting]);
 

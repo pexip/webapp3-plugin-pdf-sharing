@@ -7,9 +7,19 @@ import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import "./popout.scss";
 
-// Configure PDF.js worker — use bundled worker loaded as a blob URL to avoid
-// CORS issues when the popout runs in a sandboxed iframe (origin "null").
-import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+// Configure PDF.js workerSrc based on environment
+let workerSrc: string;
+if (import.meta.env.MODE === "development") {
+  // Use .mjs worker in dev (Vite will resolve this)
+  // @ts-ignore
+  workerSrc = new URL(
+    'pdfjs-dist/build/pdf.worker.min.mjs',
+    import.meta.url
+  ).toString();
+} else {
+  // Use .js worker from public in production
+  workerSrc = "/pdf.worker.min.js";
+}
 pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
 
 /**
@@ -72,6 +82,9 @@ export const PopoutViewer = () => {
           break;
         case "set-presenting-state":
           setIsPresenting(event.data.isPresenting);
+          if (!event.data.isPresenting) {
+            setLiveSharing(false);
+          }
           break;
         case "share-result":
           setShareStatus(event.data.message);
@@ -99,10 +112,18 @@ export const PopoutViewer = () => {
       }
     };
 
+    // Poll to detect if the parent (opener) window has been closed
+    const openerCheckInterval = setInterval(() => {
+      if (!window.opener || window.opener.closed) {
+        window.close();
+      }
+    }, 1000);
+
     return () => {
       window.removeEventListener("message", handleMessage);
       window.removeEventListener("beforeunload", handleBeforeUnload);
       disconnectChannel.close();
+      clearInterval(openerCheckInterval);
     };
   }, [sendToSidePanel]);
 

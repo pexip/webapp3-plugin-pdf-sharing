@@ -1,5 +1,8 @@
 import { defineConfig, loadEnv } from "vite";
 import mkcert from "vite-plugin-mkcert";
+import { viteStaticCopy } from "vite-plugin-static-copy";
+import path from "path";
+import { fileURLToPath } from "url";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -14,7 +17,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       {
         src: `https://localhost:${port}`,
-        sandboxValues: ["allow-same-origin","allow-downloads","allow-popups"],
+        sandboxValues: ["allow-same-origin", "allow-downloads", "allow-popups"],
         id: "webapp3-plugin-static-content-sharing",
       },
     ],
@@ -50,10 +53,10 @@ export default defineConfig(({ mode }) => {
           entryFileNames: `assets/[name].js`,
           assetFileNames: (assetInfo) => {
             // Rename .mjs worker files to .js to avoid MIME type issues
-            if (assetInfo.name && assetInfo.name.endsWith('.mjs')) {
-              return 'assets/[name]-[hash].js';
+            if (assetInfo.name && assetInfo.name.endsWith(".mjs")) {
+              return "assets/[name]-[hash].js";
             }
-            return 'assets/[name]-[hash][extname]';
+            return "assets/[name]-[hash][extname]";
           },
         },
       },
@@ -74,13 +77,25 @@ export default defineConfig(({ mode }) => {
           );
           // Set correct MIME type for .mjs files
           server.middlewares.use((req, res, next) => {
-            if (req.url && req.url.endsWith('.mjs')) {
-              res.setHeader('Content-Type', 'application/javascript');
+            if (req.url && req.url.endsWith(".mjs")) {
+              res.setHeader("Content-Type", "application/javascript");
             }
             next();
           });
         },
       },
+      viteStaticCopy({
+        targets: [
+          {
+            src: path.resolve(
+              path.dirname(fileURLToPath(import.meta.url)),
+              "node_modules/pdfjs-dist/build/pdf.worker.min.mjs"
+            ),
+            dest: "public/",
+            rename: "pdf.worker.min.js",
+          },
+        ],
+      }),
     ],
 
     server: {
