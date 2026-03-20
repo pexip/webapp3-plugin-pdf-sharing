@@ -8,19 +8,14 @@ import "react-pdf/dist/Page/TextLayer.css";
 import "./popout.scss";
 
 // Configure PDF.js workerSrc based on environment
-let workerSrc: string;
-if (import.meta.env.MODE === "development") {
-  // Use .mjs worker in dev (Vite will resolve this)
-  // @ts-ignore
-  workerSrc = new URL(
+if (import.meta.env.DEV) {
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
     'pdfjs-dist/build/pdf.worker.min.mjs',
-    import.meta.url
+    import.meta.url,
   ).toString();
 } else {
-  // Use .js worker from public in production
-  workerSrc = "/pdf.worker.min.js";
+  pdfjs.GlobalWorkerOptions.workerSrc = "./pdf.worker.min.js";
 }
-pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
 
 /**
  * Message types for communication with the side panel.
