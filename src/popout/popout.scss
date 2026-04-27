@@ -188,6 +188,15 @@
   transform: translateY(-50%);
 }
 
+button:disabled,
+button[disabled] {
+  &:hover {
+    background-color: inherit;
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
 .scroll-right {
   right: 0.75rem;
   top: 50%;

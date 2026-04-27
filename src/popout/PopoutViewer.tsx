@@ -1,16 +1,17 @@
-import { Button } from "@pexip/components";
+﻿import { Button } from "@pexip/components";
 import "@pexip/components/dist/components.css";
 import "@pexip/components/src/fonts.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
+import { i18next, useTranslation } from "../utils/i18n";
 import "./popout.scss";
 
 // Configure PDF.js workerSrc based on environment
 if (import.meta.env.DEV) {
   pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-    'pdfjs-dist/build/pdf.worker.min.mjs',
+    "pdfjs-dist/build/pdf.worker.min.mjs",
     import.meta.url,
   ).toString();
 } else {
@@ -20,14 +21,15 @@ if (import.meta.env.DEV) {
 /**
  * Message types for communication with the side panel.
  *
- * Side panel → Popout:
+ * Side panel â†’ Popout:
  *   load-pdf, set-page, set-scale
  *
- * Popout → Side panel:
+ * Popout â†’ Side panel:
  *   popout-ready, page-rendered, page-changed, scale-changed, popout-closed
  */
 
 export const PopoutViewer = () => {
+  const { t } = useTranslation();
   const [pdfFile, setPdfFile] = useState<string | null>(null);
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
@@ -38,26 +40,31 @@ export const PopoutViewer = () => {
   const [isSelecting, setIsSelecting] = useState(false);
   const [liveSharing, setLiveSharing] = useState(false);
   const [selection, setSelection] = useState<{
-    startX: number; startY: number; endX: number; endY: number;
+    startX: number;
+    startY: number;
+    endX: number;
+    endY: number;
   } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [canScroll, setCanScroll] = useState({ up: false, down: false, left: false, right: false });
+  const [canScroll, setCanScroll] = useState({
+    up: false,
+    down: false,
+    left: false,
+    right: false,
+  });
   const pageCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const pdfViewerRef = useRef<HTMLDivElement | null>(null);
   const selectionOverlayRef = useRef<HTMLDivElement | null>(null);
   const openerRef = useRef<Window | null>(window.opener);
 
   // Send message back to the side panel (opener)
-  const sendToSidePanel = useCallback(
-    (message: Record<string, unknown>) => {
-      try {
-        openerRef.current?.postMessage(message, "*");
-      } catch {
-        // Opener may have been closed
-      }
-    },
-    [],
-  );
+  const sendToSidePanel = useCallback((message: Record<string, unknown>) => {
+    try {
+      openerRef.current?.postMessage(message, "*");
+    } catch {
+      // Opener may have been closed
+    }
+  }, []);
 
   // Listen for messages from the side panel
   useEffect(() => {
@@ -85,6 +92,11 @@ export const PopoutViewer = () => {
           setShareStatus(event.data.message);
           setTimeout(() => setShareStatus(null), 3000);
           break;
+        case "set-language":
+          if (event.data.language && event.data.language !== i18next.language) {
+            i18next.changeLanguage(event.data.language);
+          }
+          break;
       }
     };
 
@@ -100,7 +112,9 @@ export const PopoutViewer = () => {
     window.addEventListener("beforeunload", handleBeforeUnload);
 
     // Listen for user-disconnect broadcast from the plugin and close this popout
-    const disconnectChannel = new BroadcastChannel("pexip-pdf-sharing-disconnect");
+    const disconnectChannel = new BroadcastChannel(
+      "pexip-pdf-sharing-disconnect",
+    );
     disconnectChannel.onmessage = (evt) => {
       if (evt.data?.type === "user-disconnected") {
         window.close();
@@ -147,8 +161,14 @@ export const PopoutViewer = () => {
       // Use clientWidth/clientHeight to exclude scrollbar dimensions
       const visibleLeft = Math.max(0, viewerRect.left - canvasRect.left);
       const visibleTop = Math.max(0, viewerRect.top - canvasRect.top);
-      const visibleRight = Math.min(canvas.offsetWidth, (viewerRect.left + viewer.clientWidth) - canvasRect.left);
-      const visibleBottom = Math.min(canvas.offsetHeight, (viewerRect.top + viewer.clientHeight) - canvasRect.top);
+      const visibleRight = Math.min(
+        canvas.offsetWidth,
+        viewerRect.left + viewer.clientWidth - canvasRect.left,
+      );
+      const visibleBottom = Math.min(
+        canvas.offsetHeight,
+        viewerRect.top + viewer.clientHeight - canvasRect.top,
+      );
 
       const visibleW = visibleRight - visibleLeft;
       const visibleH = visibleBottom - visibleTop;
@@ -228,7 +248,12 @@ export const PopoutViewer = () => {
     const v = pdfViewerRef.current;
     if (!v) return;
     const step = 150;
-    const map = { up: [0, -step], down: [0, step], left: [-step, 0], right: [step, 0] };
+    const map = {
+      up: [0, -step],
+      down: [0, step],
+      left: [-step, 0],
+      right: [step, 0],
+    };
     v.scrollBy({ left: map[dir][0], top: map[dir][1], behavior: "smooth" });
   }, []);
 
@@ -236,7 +261,10 @@ export const PopoutViewer = () => {
   useEffect(() => {
     const viewer = pdfViewerRef.current;
     if (viewer) {
-      const handleScroll = () => { capturePageAsJpeg(); updateCanScroll(); };
+      const handleScroll = () => {
+        capturePageAsJpeg();
+        updateCanScroll();
+      };
       viewer.addEventListener("scroll", handleScroll, true);
       return () => viewer.removeEventListener("scroll", handleScroll, true);
     }
@@ -245,9 +273,15 @@ export const PopoutViewer = () => {
   // Recalculate scroll indicators on scale/page/resize changes
   useEffect(() => {
     const timer = setTimeout(updateCanScroll, 200);
-    const handleResize = () => { updateCanScroll(); capturePageAsJpeg(); };
+    const handleResize = () => {
+      updateCanScroll();
+      capturePageAsJpeg();
+    };
     window.addEventListener("resize", handleResize);
-    return () => { clearTimeout(timer); window.removeEventListener("resize", handleResize); };
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", handleResize);
+    };
   }, [scale, pageNumber, pdfFile, updateCanScroll, capturePageAsJpeg]);
 
   // Local navigation synced back to side panel
@@ -264,27 +298,34 @@ export const PopoutViewer = () => {
   };
 
   // Zoom while preserving the viewport center position
-  const applyZoom = useCallback((newScale: number) => {
-    const viewer = pdfViewerRef.current;
-    if (viewer) {
-      const centerFracX = (viewer.scrollLeft + viewer.clientWidth / 2) / viewer.scrollWidth;
-      const centerFracY = (viewer.scrollTop + viewer.clientHeight / 2) / viewer.scrollHeight;
+  const applyZoom = useCallback(
+    (newScale: number) => {
+      const viewer = pdfViewerRef.current;
+      if (viewer) {
+        const centerFracX =
+          (viewer.scrollLeft + viewer.clientWidth / 2) / viewer.scrollWidth;
+        const centerFracY =
+          (viewer.scrollTop + viewer.clientHeight / 2) / viewer.scrollHeight;
 
-      setScale(newScale);
-      sendToSidePanel({ type: "scale-changed", scale: newScale });
+        setScale(newScale);
+        sendToSidePanel({ type: "scale-changed", scale: newScale });
 
-      // After re-render, restore the center point
-      requestAnimationFrame(() => {
+        // After re-render, restore the center point
         requestAnimationFrame(() => {
-          viewer.scrollLeft = centerFracX * viewer.scrollWidth - viewer.clientWidth / 2;
-          viewer.scrollTop = centerFracY * viewer.scrollHeight - viewer.clientHeight / 2;
+          requestAnimationFrame(() => {
+            viewer.scrollLeft =
+              centerFracX * viewer.scrollWidth - viewer.clientWidth / 2;
+            viewer.scrollTop =
+              centerFracY * viewer.scrollHeight - viewer.clientHeight / 2;
+          });
         });
-      });
-    } else {
-      setScale(newScale);
-      sendToSidePanel({ type: "scale-changed", scale: newScale });
-    }
-  }, [sendToSidePanel]);
+      } else {
+        setScale(newScale);
+        sendToSidePanel({ type: "scale-changed", scale: newScale });
+      }
+    },
+    [sendToSidePanel],
+  );
 
   const zoomIn = () => {
     applyZoom(Math.min(scale + 0.2, 3.0));
@@ -310,19 +351,27 @@ export const PopoutViewer = () => {
     };
   }, []);
 
-  const onSelectionMouseDown = useCallback((e: React.MouseEvent) => {
-    if (!isSelecting) return;
-    e.preventDefault();
-    const pos = getCanvasRelativePos(e);
-    setSelection({ startX: pos.x, startY: pos.y, endX: pos.x, endY: pos.y });
-    setIsDragging(true);
-  }, [isSelecting, getCanvasRelativePos]);
+  const onSelectionMouseDown = useCallback(
+    (e: React.MouseEvent) => {
+      if (!isSelecting) return;
+      e.preventDefault();
+      const pos = getCanvasRelativePos(e);
+      setSelection({ startX: pos.x, startY: pos.y, endX: pos.x, endY: pos.y });
+      setIsDragging(true);
+    },
+    [isSelecting, getCanvasRelativePos],
+  );
 
-  const onSelectionMouseMove = useCallback((e: React.MouseEvent) => {
-    if (!isDragging || !selection) return;
-    const pos = getCanvasRelativePos(e);
-    setSelection(prev => prev ? { ...prev, endX: pos.x, endY: pos.y } : null);
-  }, [isDragging, selection, getCanvasRelativePos]);
+  const onSelectionMouseMove = useCallback(
+    (e: React.MouseEvent) => {
+      if (!isDragging || !selection) return;
+      const pos = getCanvasRelativePos(e);
+      setSelection((prev) =>
+        prev ? { ...prev, endX: pos.x, endY: pos.y } : null,
+      );
+    },
+    [isDragging, selection, getCanvasRelativePos],
+  );
 
   const onSelectionMouseUp = useCallback(() => {
     setIsDragging(false);
@@ -359,7 +408,17 @@ export const PopoutViewer = () => {
     if (ctx) {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(canvas, cropX, cropY, cropW, cropH, 0, 0, croppedCanvas.width, croppedCanvas.height);
+      ctx.drawImage(
+        canvas,
+        cropX,
+        cropY,
+        cropW,
+        cropH,
+        0,
+        0,
+        croppedCanvas.width,
+        croppedCanvas.height,
+      );
       const jpeg = croppedCanvas.toDataURL("image/jpeg", 1.0);
       sendToSidePanel({
         type: "page-rendered",
@@ -382,7 +441,8 @@ export const PopoutViewer = () => {
   };
 
   const selectionRect = getSelectionRect();
-  const hasSelection = selectionRect && selectionRect.width > 5 && selectionRect.height > 5;
+  const hasSelection =
+    selectionRect && selectionRect.width > 5 && selectionRect.height > 5;
 
   const requestShare = () => {
     if (isSelecting && hasSelection) {
@@ -397,7 +457,7 @@ export const PopoutViewer = () => {
   };
 
   const toggleSelectMode = () => {
-    setIsSelecting(prev => !prev);
+    setIsSelecting((prev) => !prev);
     setSelection(null);
   };
 
@@ -412,7 +472,7 @@ export const PopoutViewer = () => {
           <div className="popout-toolbar">
             <div className="nav-group">
               <Button onClick={goToPrevPage} disabled={pageNumber <= 1}>
-                ◀ Prev
+                ◀ {t("prev")}
               </Button>
               <span className="page-info">
                 {pageNumber} / {numPages || "?"}
@@ -421,7 +481,7 @@ export const PopoutViewer = () => {
                 onClick={goToNextPage}
                 disabled={pageNumber >= (numPages || 1)}
               >
-                Next ▶
+                {t("next")} ▶
               </Button>
             </div>
             <div className="zoom-group">
@@ -434,11 +494,16 @@ export const PopoutViewer = () => {
               </Button>
             </div>
             <div className="share-group">
-     {/*          <Button onClick={toggleSelectMode}>
-                {isSelecting ? "✕ Cancel Select" : "⬚ Select Area"}
+              {/*          <Button onClick={toggleSelectMode}>
+                 {isSelecting ? "✕ Cancel Select" : "⬚ Select Area"}
               </Button> */}
-              <Button onClick={requestShare} disabled={isSelecting ? !hasSelection : !hasCapture}>
-                {isSelecting && hasSelection ? "Share Selection" : "Share Snapshot"}
+              <Button
+                onClick={requestShare}
+                disabled={isSelecting ? !hasSelection : !hasCapture}
+              >
+                {isSelecting && hasSelection
+                  ? t("share_selection")
+                  : t("share_snapshot")}
               </Button>
               <label className="mode-toggle">
                 <input
@@ -447,7 +512,10 @@ export const PopoutViewer = () => {
                   onChange={(e) => {
                     const val = e.target.checked;
                     setLiveSharing(val);
-                    sendToSidePanel({ type: "set-live-sharing", liveSharing: val });
+                    sendToSidePanel({
+                      type: "set-live-sharing",
+                      liveSharing: val,
+                    });
                     // Immediately share when toggling live on
                     if (val) {
                       capturePageAsJpeg();
@@ -455,7 +523,7 @@ export const PopoutViewer = () => {
                     }
                   }}
                 />
-                Live
+                {t("live")}
               </label>
             </div>
           </div>
@@ -473,48 +541,75 @@ export const PopoutViewer = () => {
               onMouseLeave={onSelectionMouseUp}
             >
               <div className="pdf-page-wrapper">
-              <Document
-                file={pdfFile}
-                onLoadSuccess={onDocumentLoadSuccess}
-                onLoadError={(error) =>
-                  console.error("Error loading PDF:", error)
-                }
-              >
-                <Page
-                  pageNumber={pageNumber}
-                  scale={scale}
-                  devicePixelRatio={Math.max(window.devicePixelRatio || 1, 2)}
-                  canvasRef={pageCanvasRef}
-                  onRenderSuccess={onPageRenderSuccess}
-                />
-              </Document>
-              {isSelecting && selectionRect && selectionRect.width > 0 && (
-                <div
-                  className="selection-overlay"
-                  ref={selectionOverlayRef}
-                  style={{
-                    left: selectionRect.left,
-                    top: selectionRect.top,
-                    width: selectionRect.width,
-                    height: selectionRect.height,
-                  }}
-                />
-              )}
+                <Document
+                  file={pdfFile}
+                  onLoadSuccess={onDocumentLoadSuccess}
+                  onLoadError={(error) =>
+                    console.error("Error loading PDF:", error)
+                  }
+                >
+                  <Page
+                    pageNumber={pageNumber}
+                    scale={scale}
+                    devicePixelRatio={Math.max(window.devicePixelRatio || 1, 2)}
+                    canvasRef={pageCanvasRef}
+                    onRenderSuccess={onPageRenderSuccess}
+                  />
+                </Document>
+                {isSelecting && selectionRect && selectionRect.width > 0 && (
+                  <div
+                    className="selection-overlay"
+                    ref={selectionOverlayRef}
+                    style={{
+                      left: selectionRect.left,
+                      top: selectionRect.top,
+                      width: selectionRect.width,
+                      height: selectionRect.height,
+                    }}
+                  />
+                )}
               </div>
             </div>
-            {(canScroll.up || canScroll.down || canScroll.left || canScroll.right) && (
+            {(canScroll.up ||
+              canScroll.down ||
+              canScroll.left ||
+              canScroll.right) && (
               <div className="scroll-arrows-overlay">
                 {canScroll.up && (
-                  <button className="scroll-arrow scroll-up" onClick={() => scrollViewer("up")} title="Scroll up">▲</button>
+                  <button
+                    className="scroll-arrow scroll-up"
+                    onClick={() => scrollViewer("up")}
+                    title={t("scroll_up")}
+                  >
+                    â–²
+                  </button>
                 )}
                 {canScroll.down && (
-                  <button className="scroll-arrow scroll-down" onClick={() => scrollViewer("down")} title="Scroll down">▼</button>
+                  <button
+                    className="scroll-arrow scroll-down"
+                    onClick={() => scrollViewer("down")}
+                    title={t("scroll_down")}
+                  >
+                    â–¼
+                  </button>
                 )}
                 {canScroll.left && (
-                  <button className="scroll-arrow scroll-left" onClick={() => scrollViewer("left")} title="Scroll left">◀</button>
+                  <button
+                    className="scroll-arrow scroll-left"
+                    onClick={() => scrollViewer("left")}
+                    title={t("scroll_left")}
+                  >
+                    â—€
+                  </button>
                 )}
                 {canScroll.right && (
-                  <button className="scroll-arrow scroll-right" onClick={() => scrollViewer("right")} title="Scroll right">▶</button>
+                  <button
+                    className="scroll-arrow scroll-right"
+                    onClick={() => scrollViewer("right")}
+                    title={t("scroll_right")}
+                  >
+                    â–¶
+                  </button>
                 )}
               </div>
             )}
@@ -522,9 +617,9 @@ export const PopoutViewer = () => {
         </>
       ) : (
         <div className="popout-waiting">
-          <div className="waiting-icon">📄</div>
-          <h2>Waiting for PDF...</h2>
-          <p>Upload a PDF in the side panel to view it here.</p>
+          <div className="waiting-icon">ðŸ“„</div>
+          <h2>{t("waiting_for_pdf")}</h2>
+          <p>{t("waiting_description")}</p>
         </div>
       )}
     </div>

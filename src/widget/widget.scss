@@ -24,6 +24,20 @@
   font-family: Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto,
     Oxygen, Ubuntu, Cantarell, Fira Sans, Droid Sans, Helvetica Neue, sans-serif;
 
+  .native-presentation-banner {
+    background-color: #fff3cd;
+    border: 1px solid #ffc107;
+    border-radius: 6px;
+    padding: 0.5rem 0.75rem;
+    text-align: center;
+
+    p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: #664d03;
+    }
+  }
+
   .file-input-wrapper {
     display: flex;
     flex-direction: column;
@@ -115,5 +129,14 @@
     color: #888;
     margin-top: 2rem;
     font-size: 0.9rem;
+  }
+
+  button:disabled,
+  button[disabled] {
+    &:hover {
+      background-color: inherit;
+      cursor: default;
+      opacity: 0.5;
+    }
   }
 }

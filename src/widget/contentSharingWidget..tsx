@@ -1,27 +1,29 @@
-import { Button } from "@pexip/components";
+﻿import { Button } from "@pexip/components";
 import "@pexip/components/dist/components.css";
 import "@pexip/components/src/fonts.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PluginWidget, registerWidget } from "@pexip/plugin-api";
 import { getWidgetId, getPluginPath } from "../utils/config";
+import { i18next, useTranslation, broadcastLanguageChange } from "../utils/i18n";
 import "./widget.scss";
-import { logger } from "@pexip/plugin-api/dist/logger";
 
 const POPOUT_FILE = "popout.html";
 
 export const ContentSharingWidget = () => {
+  const { t } = useTranslation();
   const [widget, setWidget] = useState<PluginWidget>();
   const [pdfFile, setPdfFile] = useState<string | null>(null);
   const [pdfFileName, setPdfFileName] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [numPages, setNumPages] = useState<number | null>(null);
+  const [setNumPages] = useState<number | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [scale, setScale] = useState(1.0);
   const [currentPageJpeg, setCurrentPageJpeg] = useState<string | null>(null);
-  const [thumbnailJpeg, setThumbnailJpeg] = useState<string | null>(null);
+  const [setThumbnailJpeg] = useState<string | null>(null);
   const [lastSentJpeg, setLastSentJpeg] = useState<string | null>(null);
   const [participantUuid, setParticipantUuid] = useState<string>("");
   const [isPresenting, setIsPresenting] = useState<boolean>(false);
+  const [isNativePresenting, setIsNativePresenting] = useState(false);
   const [isPopoutOpen, setIsPopoutOpen] = useState(false);
   const popoutWindowRef = useRef<Window | null>(null);
   const shareJpegRef = useRef<() => Promise<void>>();
@@ -65,12 +67,36 @@ export const ContentSharingWidget = () => {
         closePopout();
       });
 
+      const languageSelectListener = widget.events.languageSelect.add(
+        async (language) => {
+          i18next.changeLanguage(language);
+          broadcastLanguageChange(language);
+        },
+      );
+
+      // Detect when user starts a regular (WebRTC) presentation
+      const presentationListener =
+        widget.events.presentationConnectionStateChange.add((state) => {
+          const nativeActive = state.send === "connected";
+          setIsNativePresenting(nativeActive);
+          if (nativeActive) {
+            // User started a native screen share — stop PDF sharing
+            liveSharingRef.current = false;
+            setLastSentJpeg(null);
+            closePopout();
+          }
+        });
+
       setWidget(widget);
 
       return () => {
         if (widget) {
           widget.events.me.remove(meListener);
           widget.events.disconnected.remove(disconnectListener);
+          widget.events.languageSelect.remove(languageSelectListener);
+          widget.events.presentationConnectionStateChange.remove(
+            presentationListener,
+          );
         }
       };
     };
@@ -84,7 +110,7 @@ export const ContentSharingWidget = () => {
 
       switch (type) {
         case "popout-ready":
-          // Popout is ready — send the current PDF if we have one
+          // Popout is ready â€” send the current PDF if we have one
           if (pdfFile) {
             popoutWindowRef.current?.postMessage(
               { type: "load-pdf", pdfData: pdfFile },
@@ -103,6 +129,11 @@ export const ContentSharingWidget = () => {
           // Sync presenting state
           popoutWindowRef.current?.postMessage(
             { type: "set-presenting-state", isPresenting },
+            "*",
+          );
+          // Sync current language
+          popoutWindowRef.current?.postMessage(
+            { type: "set-language", language: i18next.language },
             "*",
           );
           setIsPopoutOpen(true);
@@ -138,7 +169,7 @@ export const ContentSharingWidget = () => {
           setScale(event.data.scale);
           break;
         case "request-share":
-          // Popout requested a share — trigger it
+          // Popout requested a share â€” trigger it
           shareJpegRef.current?.();
           break;
         case "request-stop":
@@ -163,9 +194,16 @@ export const ContentSharingWidget = () => {
         "*",
       );
     }
-    // Disable live sharing when presentation is stopped
+    // When presentation is lost (e.g. another presentation started), clean up
     if (!isPresenting) {
       liveSharingRef.current = false;
+      if (lastSentJpeg) {
+        setLastSentJpeg(null);
+        closePopout();
+        widget?.ui.showToast({
+          message: t("presentation_stopped"),
+        });
+      }
     }
   }, [isPresenting]);
 
@@ -195,7 +233,7 @@ export const ContentSharingWidget = () => {
           setPdfFileName(file.name);
           setPageNumber(1);
           widget?.ui.showToast({
-            message: `PDF "${file.name}" loaded successfully!`,
+            message: t("pdf_loaded", { name: file.name }),
           });
 
           // Send to popout if open
@@ -256,7 +294,7 @@ export const ContentSharingWidget = () => {
       setIsPopoutOpen(true);
     } else {
       widget?.ui.showToast({
-        message: "Could not open popout window. Please allow popups.",
+        message: t("popup_blocked"),
       });
     }
   }, [widget]);
@@ -317,12 +355,9 @@ export const ContentSharingWidget = () => {
             const result = await presentationResponse.json();
             console.log("Presentation upload successful:", result);
             setLastSentJpeg(currentPageJpeg);
-            widget?.ui.showToast({
-              message: `Page ${pageNumber} sent to presentation!`,
-            });
             sendToPopout({
               type: "share-result",
-              message: `Page ${pageNumber} shared!`,
+              message: t("page_shared_short", { page: pageNumber }),
             });
           } else {
             console.error(
@@ -330,19 +365,23 @@ export const ContentSharingWidget = () => {
               presentationResponse.status,
             );
             widget?.ui.showToast({
-              message: `Upload failed: ${presentationResponse.status}`,
+              message: t("upload_failed", {
+                status: presentationResponse.status,
+              }),
             });
             sendToPopout({
               type: "share-result",
-              message: `Upload failed: ${presentationResponse.status}`,
+              message: t("upload_failed", {
+                status: presentationResponse.status,
+              }),
             });
           }
         } catch (error) {
           console.error("Error uploading presentation:", error);
           widget?.ui.showToast({
-            message: `Upload error: ${error}`,
+            message: t("upload_error"),
           });
-          sendToPopout({ type: "share-result", message: `Upload error` });
+          sendToPopout({ type: "share-result", message: t("upload_error") });
         }
       }
     }
@@ -359,22 +398,25 @@ export const ContentSharingWidget = () => {
       if (response?.data?.status === "success") {
         setLastSentJpeg(null);
         widget?.ui.showToast({
-          message: "Presentation stopped",
+          message: t("presentation_stopped"),
         });
-        sendToPopout({ type: "share-result", message: "Presentation stopped" });
+        sendToPopout({
+          type: "share-result",
+          message: t("presentation_stopped"),
+        });
       } else {
         console.error("Failed to stop presentation:", response?.data);
         widget?.ui.showToast({
-          message: "Failed to stop presentation",
+          message: t("stop_failed"),
         });
-        sendToPopout({ type: "share-result", message: "Failed to stop" });
+        sendToPopout({ type: "share-result", message: t("stop_failed") });
       }
     } catch (error) {
       console.error("Error stopping presentation:", error);
       widget?.ui.showToast({
-        message: `Error: ${error}`,
+        message: t("upload_error"),
       });
-      sendToPopout({ type: "share-result", message: `Error: ${error}` });
+      sendToPopout({ type: "share-result", message: t("upload_error") });
     }
   }, [widget, participantUuid, sendToPopout]);
 
@@ -384,59 +426,65 @@ export const ContentSharingWidget = () => {
 
   return (
     <div className="content-sharing-container">
-      <div className="file-input-wrapper">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="application/pdf"
-          onChange={handleFileChange}
-          className="hidden-file-input"
-        />
-        <Button onClick={() => fileInputRef.current?.click()}>
-          📁 Choose PDF
-        </Button>
-      </div>
-
-      {pdfFile && (
+      {isNativePresenting ? (
+        <div className="native-presentation-banner">
+          <p>{t("native_presentation_active")}</p>
+        </div>
+      ) : (
         <>
-          <div className="pdf-status">
-            <span className="file-name" title={pdfFileName}>
-              📄 {pdfFileName}
-            </span>
-          </div>
-
-          <div className="popout-section">
-            <Button onClick={openPopout}>
-              {isPopoutOpen ? "⬒ Focus Viewer" : "⬒ Open PDF Viewer"}
-            </Button>
-            {isPopoutOpen && (
-              <span className="popout-status">Viewer open</span>
-            )}
-          </div>
-
-          <div className="stop-section">
-            <Button onClick={stopPresentation} disabled={!isPresenting}>
-              Stop Presentation
+          <div className="file-input-wrapper">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/pdf"
+              onChange={handleFileChange}
+              className="hidden-file-input"
+            />
+            <Button onClick={() => fileInputRef.current?.click()}>
+              📁{t("choose_pdf")}
             </Button>
           </div>
 
-          {lastSentJpeg && (
-            <div className="thumbnail-preview">
-              <span className="page-info">Last Shared</span>
-              <img
-                src={lastSentJpeg}
-                alt="Last shared content"
-                className="thumbnail-img"
-              />
+          {pdfFile ? (
+            <>
+              <div className="pdf-status">
+                <span className="file-name" title={pdfFileName}>
+                  📄 {pdfFileName}
+                </span>
+              </div>
+
+              <div className="popout-section">
+                <Button onClick={openPopout}>
+                  {isPopoutOpen ? `⬒ ${t("focus_viewer")}` : `⬒ ${t("open_viewer")}`}
+                </Button>
+                {isPopoutOpen && (
+                  <span className="popout-status">{t("viewer_open")}</span>
+                )}
+              </div>
+
+              <div className="stop-section">
+                <Button onClick={stopPresentation} disabled={!isPresenting}>
+                  {t("stop_presentation")}
+                </Button>
+              </div>
+
+              {lastSentJpeg && (
+                <div className="thumbnail-preview">
+                  <span className="page-info">{t("last_shared")}</span>
+                  <img
+                    src={lastSentJpeg}
+                    alt="Last shared content"
+                    className="thumbnail-img"
+                  />
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="no-pdf-message">
+              <p>{t("upload_prompt")}</p>
             </div>
           )}
         </>
-      )}
-
-      {!pdfFile && (
-        <div className="no-pdf-message">
-          <p>Upload a PDF to get started</p>
-        </div>
       )}
     </div>
   );

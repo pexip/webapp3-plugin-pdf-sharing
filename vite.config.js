@@ -49,12 +49,6 @@ export default defineConfig(({ mode }) => {
       assetsInlineLimit: 0,
       rollupOptions: {
         input: ["./index.html", "./widget.html", "./popout.html"],
-        onwarn(warning, warn) {
-          if (warning.code === "MODULE_LEVEL_DIRECTIVE" && warning.message.includes('"use client"')) {
-            return;
-          }
-          warn(warning);
-        },
         output: {
           entryFileNames: `assets/[name].js`,
           assetFileNames: (assetInfo) => {
