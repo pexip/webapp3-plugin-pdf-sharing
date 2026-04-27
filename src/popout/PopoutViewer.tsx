@@ -60,7 +60,7 @@ export const PopoutViewer = () => {
   // Send message back to the side panel (opener)
   const sendToSidePanel = useCallback((message: Record<string, unknown>) => {
     try {
-      openerRef.current?.postMessage(message, "*");
+      openerRef.current?.postMessage(message, window.location.origin);
     } catch {
       // Opener may have been closed
     }
@@ -69,6 +69,7 @@ export const PopoutViewer = () => {
   // Listen for messages from the side panel
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
       const { type } = event.data;
 
       switch (type) {
@@ -543,6 +544,7 @@ export const PopoutViewer = () => {
               <div className="pdf-page-wrapper">
                 <Document
                   file={pdfFile}
+                  loading={t("loading_pdf")}
                   onLoadSuccess={onDocumentLoadSuccess}
                   onLoadError={(error) =>
                     console.error("Error loading PDF:", error)
@@ -551,6 +553,7 @@ export const PopoutViewer = () => {
                   <Page
                     pageNumber={pageNumber}
                     scale={scale}
+                    loading={t("loading_page")}
                     devicePixelRatio={Math.max(window.devicePixelRatio || 1, 2)}
                     canvasRef={pageCanvasRef}
                     onRenderSuccess={onPageRenderSuccess}

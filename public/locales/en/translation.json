@@ -11,6 +11,7 @@
   "pdf_loaded": "PDF \"{{name}}\" loaded successfully!",
   "page_shared": "Page {{page}} sent to presentation!",
   "page_shared_short": "Page {{page}} shared!",
+  "file_too_large": "File too large. Maximum size is {{max}}.",
   "upload_failed": "Upload failed: {{status}}",
   "upload_error": "Upload error",
   "popup_blocked": "Could not open popout window. Please allow popups.",
@@ -29,5 +30,7 @@
   "scroll_down": "Scroll down",
   "scroll_left": "Scroll left",
   "scroll_right": "Scroll right",
+  "loading_pdf": "Loading PDF...",
+  "loading_page": "Loading page...",
   "native_presentation_active": "Stop your current presentation before sharing a PDF."
 }

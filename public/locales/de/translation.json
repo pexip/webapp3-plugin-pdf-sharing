@@ -11,6 +11,7 @@
   "pdf_loaded": "PDF \"{{name}}\" erfolgreich geladen!",
   "page_shared": "Seite {{page}} zur Präsentation gesendet!",
   "page_shared_short": "Seite {{page}} geteilt!",
+  "file_too_large": "Datei zu groß. Maximale Größe ist {{max}}.",
   "upload_failed": "Upload fehlgeschlagen: {{status}}",
   "upload_error": "Upload-Fehler",
   "popup_blocked": "Popout-Fenster konnte nicht geöffnet werden. Bitte erlauben Sie Popups.",
@@ -29,5 +30,7 @@
   "scroll_down": "Nach unten scrollen",
   "scroll_left": "Nach links scrollen",
   "scroll_right": "Nach rechts scrollen",
+  "loading_pdf": "PDF wird geladen...",
+  "loading_page": "Seite wird geladen...",
   "native_presentation_active": "Beenden Sie Ihre aktuelle Präsentation, bevor Sie eine PDF-Datei teilen."
 }

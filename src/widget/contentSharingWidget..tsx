@@ -3,7 +3,7 @@ import "@pexip/components/dist/components.css";
 import "@pexip/components/src/fonts.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PluginWidget, registerWidget } from "@pexip/plugin-api";
-import { getWidgetId, getPluginPath } from "../utils/config";
+import { getWidgetId, getPluginPath, getMaxPdfFileSize } from "../utils/config";
 import { i18next, useTranslation, broadcastLanguageChange } from "../utils/i18n";
 import "./widget.scss";
 
@@ -15,16 +15,18 @@ export const ContentSharingWidget = () => {
   const [pdfFile, setPdfFile] = useState<string | null>(null);
   const [pdfFileName, setPdfFileName] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [setNumPages] = useState<number | null>(null);
+  const [_numPages, setNumPages] = useState<number | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [scale, setScale] = useState(1.0);
   const [currentPageJpeg, setCurrentPageJpeg] = useState<string | null>(null);
-  const [setThumbnailJpeg] = useState<string | null>(null);
+  const [_thumbnailJpeg, setThumbnailJpeg] = useState<string | null>(null);
   const [lastSentJpeg, setLastSentJpeg] = useState<string | null>(null);
   const [participantUuid, setParticipantUuid] = useState<string>("");
+  const [conferenceAlias, setConferenceAlias] = useState<string>("");
   const [isPresenting, setIsPresenting] = useState<boolean>(false);
   const [isNativePresenting, setIsNativePresenting] = useState(false);
   const [isPopoutOpen, setIsPopoutOpen] = useState(false);
+  const [maxPdfFileSize, setMaxPdfFileSize] = useState<number>(50 * 1024 * 1024);
   const popoutWindowRef = useRef<Window | null>(null);
   const shareJpegRef = useRef<() => Promise<void>>();
   const stopPresentationRef = useRef<() => Promise<void>>();
@@ -54,6 +56,9 @@ export const ContentSharingWidget = () => {
   // Register the widget
   useEffect(() => {
     const fetchWidget = async () => {
+      const maxSize = await getMaxPdfFileSize();
+      setMaxPdfFileSize(maxSize);
+
       const widget = await registerWidget({
         parentPluginId: await getWidgetId(),
       });
@@ -62,6 +67,14 @@ export const ContentSharingWidget = () => {
         setParticipantUuid(event.participant.uuid);
         setIsPresenting(event.participant.isPresenting || false);
       });
+
+      const conferenceStatusListener = widget.events.authenticatedWithConference.add(
+        (status) => {
+          if (status.conferenceAlias) {
+            setConferenceAlias(status.conferenceAlias);
+          }
+        },
+      );
 
       const disconnectListener = widget.events.disconnected.add(() => {
         closePopout();
@@ -92,6 +105,7 @@ export const ContentSharingWidget = () => {
       return () => {
         if (widget) {
           widget.events.me.remove(meListener);
+          widget.events.authenticatedWithConference.remove(conferenceStatusListener);
           widget.events.disconnected.remove(disconnectListener);
           widget.events.languageSelect.remove(languageSelectListener);
           widget.events.presentationConnectionStateChange.remove(
@@ -106,6 +120,7 @@ export const ContentSharingWidget = () => {
   // Listen for messages from the popout window
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
       const { type } = event.data;
 
       switch (type) {
@@ -114,27 +129,27 @@ export const ContentSharingWidget = () => {
           if (pdfFile) {
             popoutWindowRef.current?.postMessage(
               { type: "load-pdf", pdfData: pdfFile },
-              "*",
+              window.location.origin,
             );
             // Also sync current page and scale
             popoutWindowRef.current?.postMessage(
               { type: "set-page", page: pageNumber },
-              "*",
+              window.location.origin,
             );
             popoutWindowRef.current?.postMessage(
               { type: "set-scale", scale },
-              "*",
+              window.location.origin,
             );
           }
           // Sync presenting state
           popoutWindowRef.current?.postMessage(
             { type: "set-presenting-state", isPresenting },
-            "*",
+            window.location.origin,
           );
           // Sync current language
           popoutWindowRef.current?.postMessage(
             { type: "set-language", language: i18next.language },
-            "*",
+            window.location.origin,
           );
           setIsPopoutOpen(true);
           break;
@@ -191,7 +206,7 @@ export const ContentSharingWidget = () => {
     if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
       popoutWindowRef.current.postMessage(
         { type: "set-presenting-state", isPresenting },
-        "*",
+        window.location.origin,
       );
     }
     // When presentation is lost (e.g. another presentation started), clean up
@@ -224,6 +239,13 @@ export const ContentSharingWidget = () => {
   // Handle PDF file upload
   const handleFileUpload = useCallback(
     (file: File) => {
+      if (file.size > maxPdfFileSize) {
+        const maxMb = Math.round(maxPdfFileSize / 1024 / 1024);
+        widget?.ui.showToast({
+          message: t("file_too_large", { max: `${maxMb} MB` }),
+        });
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (e) => {
         const result = e.target?.result;
@@ -240,14 +262,14 @@ export const ContentSharingWidget = () => {
           if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
             popoutWindowRef.current.postMessage(
               { type: "load-pdf", pdfData },
-              "*",
+              window.location.origin,
             );
           }
         }
       };
       reader.readAsDataURL(file);
     },
-    [widget],
+    [widget, maxPdfFileSize],
   );
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -255,6 +277,7 @@ export const ContentSharingWidget = () => {
     if (file && file.type === "application/pdf") {
       handleFileUpload(file);
     }
+    event.target.value = "";
   };
 
   // Open the popout viewer window, splitting screen left/right
@@ -302,7 +325,7 @@ export const ContentSharingWidget = () => {
   // Send page/scale changes to popout
   const sendToPopout = useCallback((message: Record<string, unknown>) => {
     if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
-      popoutWindowRef.current.postMessage(message, "*");
+      popoutWindowRef.current.postMessage(message, window.location.origin);
     }
   }, []);
 
@@ -341,7 +364,7 @@ export const ContentSharingWidget = () => {
 
         try {
           const presentationResponse = await fetch(
-            `${window.location.origin}/api/client/v2/conferences/meet.tim.wilking/presentation`,
+            `${window.location.origin}/api/client/v2/conferences/${encodeURIComponent(conferenceAlias)}/presentation`,
             {
               method: "POST",
               headers: {
@@ -385,7 +408,7 @@ export const ContentSharingWidget = () => {
         }
       }
     }
-  }, [currentPageJpeg, pageNumber, widget, participantUuid, sendToPopout]);
+  }, [currentPageJpeg, pageNumber, widget, participantUuid, conferenceAlias, sendToPopout]);
 
   const stopPresentation = useCallback(async () => {
     try {

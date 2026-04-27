@@ -1,3 +1,5 @@
+import { MAX_PDF_SIZE_MB_DEFAULT } from "./constants";
+
 export const CONFIG_PATH = "/config.json";
 
 
@@ -10,6 +12,7 @@ export interface Configuration {
   plugin_host: string;
   plugin_path: string;
   plugin_id: string;
+  max_pdf_size_mb?: number;
 }
 
 /*
@@ -44,6 +47,9 @@ const getWebPath = () => {
  * @returns - The widget ID
  */
 export const getWidgetId = () => readConfiguration().then(config => config?.plugin_id || "example-widget");
+
+export const getMaxPdfFileSize = () =>
+  readConfiguration().then(config => (config?.max_pdf_size_mb ?? MAX_PDF_SIZE_MB_DEFAULT) * 1024 * 1024);
 
 /**
  * Get the plugin path from the configuration.
