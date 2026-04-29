@@ -5,7 +5,9 @@ import { useState, useEffect, useCallback } from "react";
 const LANGUAGE_CHANNEL = "pexip-pdf-sharing-language";
 
 export const initI18n = async (): Promise<void> => {
+  const urlLng = new URLSearchParams(window.location.search).get("lng");
   await i18next.use(Backend).init({
+    lng: urlLng || "en",
     fallbackLng: "en",
     backend: {
       loadPath: "locales/{{lng}}/{{ns}}.json",

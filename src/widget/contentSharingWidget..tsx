@@ -308,7 +308,7 @@ export const ContentSharingWidget = () => {
     }
 
     const pluginPath = await getPluginPath();
-    const popoutUrl = pluginPath + POPOUT_FILE;
+    const popoutUrl = pluginPath + POPOUT_FILE + "?lng=" + encodeURIComponent(i18next.language);
 
     // Open the popout on the right half
     const popout = window.open(
