@@ -35,7 +35,7 @@ toolbarButton = await plugin.ui.addButton({
 const pluginPath = await getPluginPath();
 
 
-const disconnectChannel = new BroadcastChannel("pexip-pdf-sharing");
+const disconnectChannel = new BroadcastChannel("pexip-pdf-sharing-disconnect");
 
 await plugin.events.userInitiatedDisconnect.add(() => {
   logger.info("User initiated disconnect, notifying widget to close popout.");

@@ -55,27 +55,43 @@ export const PopoutViewer = () => {
   const pageCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const pdfViewerRef = useRef<HTMLDivElement | null>(null);
   const selectionOverlayRef = useRef<HTMLDivElement | null>(null);
-  const channelRef = useRef<BroadcastChannel>(
-    new BroadcastChannel("pexip-pdf-sharing"),
-  );
+  const widgetWindowRef = useRef<MessageEventSource | null>(null);
+  const widgetOriginRef = useRef<string>("");
 
-  // Send message back to the side panel via BroadcastChannel
+  // Send message back to the side panel via postMessage
   const sendToSidePanel = useCallback((message: Record<string, unknown>) => {
+    if (!widgetWindowRef.current || !widgetOriginRef.current) return;
     try {
-      channelRef.current.postMessage(message);
+      (widgetWindowRef.current as Window).postMessage(
+        message,
+        widgetOriginRef.current,
+      );
     } catch {
-      // Channel may have been closed
+      // Widget window may have been closed
     }
   }, []);
 
-  // Listen for messages from the side panel via BroadcastChannel
+  // Listen for messages from the side panel via postMessage
   useEffect(() => {
-    const channel = channelRef.current;
-
     const handleMessage = (event: MessageEvent) => {
+      // On first message from widget, capture its window reference
+      if (event.data?.type === "init" || !widgetWindowRef.current) {
+        if (event.source) {
+          widgetWindowRef.current = event.source;
+          widgetOriginRef.current = event.origin;
+        }
+      }
+
+      // Only accept messages from the known widget window
+      if (event.source !== widgetWindowRef.current) return;
+
       const { type } = event.data;
 
       switch (type) {
+        case "init":
+          // Respond to handshake
+          sendToSidePanel({ type: "popout-ready" });
+          break;
         case "load-pdf":
           setPdfFile(event.data.pdfData);
           setPageNumber(1);
@@ -101,19 +117,23 @@ export const PopoutViewer = () => {
             i18next.changeLanguage(event.data.language);
           }
           break;
-        case "user-disconnected":
-          window.close();
-          break;
         case "widget-closed":
           window.close();
           break;
       }
     };
 
-    channel.onmessage = handleMessage;
+    window.addEventListener("message", handleMessage);
 
-    // Notify the side panel that we're ready
-    sendToSidePanel({ type: "popout-ready" });
+    // Listen for user-disconnect broadcast from the plugin
+    const disconnectChannel = new BroadcastChannel(
+      "pexip-pdf-sharing-disconnect",
+    );
+    disconnectChannel.onmessage = (evt) => {
+      if (evt.data?.type === "user-disconnected") {
+        window.close();
+      }
+    };
 
     // Notify before closing
     const handleBeforeUnload = () => {
@@ -122,8 +142,9 @@ export const PopoutViewer = () => {
     window.addEventListener("beforeunload", handleBeforeUnload);
 
     return () => {
+      window.removeEventListener("message", handleMessage);
       window.removeEventListener("beforeunload", handleBeforeUnload);
-      channel.close();
+      disconnectChannel.close();
     };
   }, [sendToSidePanel]);
 

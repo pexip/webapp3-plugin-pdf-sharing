@@ -28,9 +28,7 @@ export const ContentSharingWidget = () => {
   const [isPopoutOpen, setIsPopoutOpen] = useState(false);
   const [maxPdfFileSize, setMaxPdfFileSize] = useState<number>(50 * 1024 * 1024);
   const popoutWindowRef = useRef<Window | null>(null);
-  const channelRef = useRef<BroadcastChannel>(
-    new BroadcastChannel("pexip-pdf-sharing"),
-  );
+  const initIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const shareJpegRef = useRef<() => Promise<void>>();
   const stopPresentationRef = useRef<() => Promise<void>>();
   const autoShareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -50,10 +48,8 @@ export const ContentSharingWidget = () => {
   // Close popout when the parent window is closed or navigated away
   useEffect(() => {
     const handleBeforeUnload = () => {
-      try {
-        channelRef.current.postMessage({ type: "widget-closed" });
-      } catch {
-        // Channel may have been closed
+      if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
+        popoutWindowRef.current.postMessage({ type: "widget-closed" }, "*");
       }
       closePopout();
     };
@@ -125,35 +121,40 @@ export const ContentSharingWidget = () => {
     fetchWidget();
   }, [closePopout]);
 
-  // Listen for messages from the popout window via BroadcastChannel
+  // Listen for messages from the popout window via postMessage
   useEffect(() => {
-    const channel = channelRef.current;
-
     const handleMessage = (event: MessageEvent) => {
+      // Only accept messages from the popout window
+      if (event.source !== popoutWindowRef.current) return;
+
       const { type } = event.data;
 
       switch (type) {
         case "popout-ready":
-          // Popout is ready — send the current PDF if we have one
+          // Popout completed handshake — stop init pings
+          if (initIntervalRef.current) {
+            clearInterval(initIntervalRef.current);
+            initIntervalRef.current = null;
+          }
+          // Send the current PDF if we have one
           if (pdfFile) {
-            channel.postMessage(
-              { type: "load-pdf", pdfData: pdfFile },
+            popoutWindowRef.current?.postMessage(
+              { type: "load-pdf", pdfData: pdfFile }, "*",
             );
-            // Also sync current page and scale
-            channel.postMessage(
-              { type: "set-page", page: pageNumber },
+            popoutWindowRef.current?.postMessage(
+              { type: "set-page", page: pageNumber }, "*",
             );
-            channel.postMessage(
-              { type: "set-scale", scale },
+            popoutWindowRef.current?.postMessage(
+              { type: "set-scale", scale }, "*",
             );
           }
           // Sync presenting state
-          channel.postMessage(
-            { type: "set-presenting-state", isPresenting },
+          popoutWindowRef.current?.postMessage(
+            { type: "set-presenting-state", isPresenting }, "*",
           );
           // Sync current language
-          channel.postMessage(
-            { type: "set-language", language: i18next.language },
+          popoutWindowRef.current?.postMessage(
+            { type: "set-language", language: i18next.language }, "*",
           );
           setIsPopoutOpen(true);
           break;
@@ -201,17 +202,17 @@ export const ContentSharingWidget = () => {
       }
     };
 
-    channel.onmessage = handleMessage;
+    window.addEventListener("message", handleMessage);
     return () => {
-      channel.onmessage = null;
+      window.removeEventListener("message", handleMessage);
     };
   }, [pdfFile, pageNumber, scale, isPresenting]);
 
   // Sync isPresenting state to popout whenever it changes
   useEffect(() => {
     if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
-      channelRef.current.postMessage(
-        { type: "set-presenting-state", isPresenting },
+      popoutWindowRef.current.postMessage(
+        { type: "set-presenting-state", isPresenting }, "*",
       );
     }
     // When presentation is lost (e.g. another presentation started), clean up
@@ -265,8 +266,8 @@ export const ContentSharingWidget = () => {
 
           // Send to popout if open
           if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
-            channelRef.current.postMessage(
-              { type: "load-pdf", pdfData },
+            popoutWindowRef.current.postMessage(
+              { type: "load-pdf", pdfData }, "*",
             );
           }
         }
@@ -319,6 +320,18 @@ export const ContentSharingWidget = () => {
     if (popout) {
       popoutWindowRef.current = popout;
       setIsPopoutOpen(true);
+
+      // Start sending init pings until popout responds with "popout-ready"
+      initIntervalRef.current = setInterval(() => {
+        if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
+          popoutWindowRef.current.postMessage({ type: "init" }, "*");
+        } else {
+          if (initIntervalRef.current) {
+            clearInterval(initIntervalRef.current);
+            initIntervalRef.current = null;
+          }
+        }
+      }, 200);
     } else {
       widget?.ui.showToast({
         message: t("popup_blocked"),
@@ -326,12 +339,10 @@ export const ContentSharingWidget = () => {
     }
   }, [widget]);
 
-  // Send page/scale changes to popout via BroadcastChannel
+  // Send page/scale changes to popout via postMessage
   const sendToPopout = useCallback((message: Record<string, unknown>) => {
-    try {
-      channelRef.current.postMessage(message);
-    } catch {
-      // Channel may have been closed
+    if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
+      popoutWindowRef.current.postMessage(message, "*");
     }
   }, []);
 
