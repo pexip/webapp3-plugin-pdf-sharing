@@ -21,10 +21,10 @@ if (import.meta.env.DEV) {
 /**
  * Message types for communication with the side panel.
  *
- * Side panel â†’ Popout:
+ * Side panel → Popout:
  *   load-pdf, set-page, set-scale
  *
- * Popout â†’ Side panel:
+ * Popout → Side panel:
  *   popout-ready, page-rendered, page-changed, scale-changed, popout-closed
  */
 
@@ -55,21 +55,24 @@ export const PopoutViewer = () => {
   const pageCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const pdfViewerRef = useRef<HTMLDivElement | null>(null);
   const selectionOverlayRef = useRef<HTMLDivElement | null>(null);
-  const openerRef = useRef<Window | null>(window.opener);
+  const channelRef = useRef<BroadcastChannel>(
+    new BroadcastChannel("pexip-pdf-sharing"),
+  );
 
-  // Send message back to the side panel (opener)
+  // Send message back to the side panel via BroadcastChannel
   const sendToSidePanel = useCallback((message: Record<string, unknown>) => {
     try {
-      openerRef.current?.postMessage(message, window.location.origin);
+      channelRef.current.postMessage(message);
     } catch {
-      // Opener may have been closed
+      // Channel may have been closed
     }
   }, []);
 
-  // Listen for messages from the side panel
+  // Listen for messages from the side panel via BroadcastChannel
   useEffect(() => {
+    const channel = channelRef.current;
+
     const handleMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
       const { type } = event.data;
 
       switch (type) {
@@ -98,10 +101,16 @@ export const PopoutViewer = () => {
             i18next.changeLanguage(event.data.language);
           }
           break;
+        case "user-disconnected":
+          window.close();
+          break;
+        case "widget-closed":
+          window.close();
+          break;
       }
     };
 
-    window.addEventListener("message", handleMessage);
+    channel.onmessage = handleMessage;
 
     // Notify the side panel that we're ready
     sendToSidePanel({ type: "popout-ready" });
@@ -112,28 +121,9 @@ export const PopoutViewer = () => {
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
 
-    // Listen for user-disconnect broadcast from the plugin and close this popout
-    const disconnectChannel = new BroadcastChannel(
-      "pexip-pdf-sharing-disconnect",
-    );
-    disconnectChannel.onmessage = (evt) => {
-      if (evt.data?.type === "user-disconnected") {
-        window.close();
-      }
-    };
-
-    // Poll to detect if the parent (opener) window has been closed
-    const openerCheckInterval = setInterval(() => {
-      if (!window.opener || window.opener.closed) {
-        window.close();
-      }
-    }, 1000);
-
     return () => {
-      window.removeEventListener("message", handleMessage);
       window.removeEventListener("beforeunload", handleBeforeUnload);
-      disconnectChannel.close();
-      clearInterval(openerCheckInterval);
+      channel.close();
     };
   }, [sendToSidePanel]);
 
@@ -584,7 +574,7 @@ export const PopoutViewer = () => {
                     onClick={() => scrollViewer("up")}
                     title={t("scroll_up")}
                   >
-                    â–²
+                    ▲
                   </button>
                 )}
                 {canScroll.down && (
@@ -593,7 +583,7 @@ export const PopoutViewer = () => {
                     onClick={() => scrollViewer("down")}
                     title={t("scroll_down")}
                   >
-                    â–¼
+                    ▼
                   </button>
                 )}
                 {canScroll.left && (
@@ -602,7 +592,7 @@ export const PopoutViewer = () => {
                     onClick={() => scrollViewer("left")}
                     title={t("scroll_left")}
                   >
-                    â—€
+                    ◀
                   </button>
                 )}
                 {canScroll.right && (
@@ -611,7 +601,7 @@ export const PopoutViewer = () => {
                     onClick={() => scrollViewer("right")}
                     title={t("scroll_right")}
                   >
-                    â–¶
+                    ▶
                   </button>
                 )}
               </div>
@@ -620,7 +610,7 @@ export const PopoutViewer = () => {
         </>
       ) : (
         <div className="popout-waiting">
-          <div className="waiting-icon">ðŸ“„</div>
+          <div className="waiting-icon">📄</div>
           <h2>{t("waiting_for_pdf")}</h2>
           <p>{t("waiting_description")}</p>
         </div>
