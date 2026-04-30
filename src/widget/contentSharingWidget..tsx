@@ -28,6 +28,7 @@ export const ContentSharingWidget = () => {
   const [isPopoutOpen, setIsPopoutOpen] = useState(false);
   const [maxPdfFileSize, setMaxPdfFileSize] = useState<number>(50 * 1024 * 1024);
   const popoutWindowRef = useRef<Window | null>(null);
+  const popoutOriginRef = useRef<string>("");
   const initIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const shareJpegRef = useRef<() => Promise<void>>();
   const stopPresentationRef = useRef<() => Promise<void>>();
@@ -49,7 +50,7 @@ export const ContentSharingWidget = () => {
   useEffect(() => {
     const handleBeforeUnload = () => {
       if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
-        popoutWindowRef.current.postMessage({ type: "widget-closed" }, "*");
+        popoutWindowRef.current.postMessage({ type: "widget-closed" }, popoutOriginRef.current);
       }
       closePopout();
     };
@@ -139,22 +140,22 @@ export const ContentSharingWidget = () => {
           // Send the current PDF if we have one
           if (pdfFile) {
             popoutWindowRef.current?.postMessage(
-              { type: "load-pdf", pdfData: pdfFile }, "*",
+              { type: "load-pdf", pdfData: pdfFile }, popoutOriginRef.current,
             );
             popoutWindowRef.current?.postMessage(
-              { type: "set-page", page: pageNumber }, "*",
+              { type: "set-page", page: pageNumber }, popoutOriginRef.current,
             );
             popoutWindowRef.current?.postMessage(
-              { type: "set-scale", scale }, "*",
+              { type: "set-scale", scale }, popoutOriginRef.current,
             );
           }
           // Sync presenting state
           popoutWindowRef.current?.postMessage(
-            { type: "set-presenting-state", isPresenting }, "*",
+            { type: "set-presenting-state", isPresenting }, popoutOriginRef.current,
           );
           // Sync current language
           popoutWindowRef.current?.postMessage(
-            { type: "set-language", language: i18next.language }, "*",
+            { type: "set-language", language: i18next.language }, popoutOriginRef.current,
           );
           setIsPopoutOpen(true);
           break;
@@ -212,7 +213,7 @@ export const ContentSharingWidget = () => {
   useEffect(() => {
     if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
       popoutWindowRef.current.postMessage(
-        { type: "set-presenting-state", isPresenting }, "*",
+        { type: "set-presenting-state", isPresenting }, popoutOriginRef.current,
       );
     }
     // When presentation is lost (e.g. another presentation started), clean up
@@ -267,7 +268,7 @@ export const ContentSharingWidget = () => {
           // Send to popout if open
           if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
             popoutWindowRef.current.postMessage(
-              { type: "load-pdf", pdfData }, "*",
+              { type: "load-pdf", pdfData }, popoutOriginRef.current,
             );
           }
         }
@@ -309,6 +310,7 @@ export const ContentSharingWidget = () => {
 
     const pluginPath = await getPluginPath();
     const popoutUrl = pluginPath + POPOUT_FILE + "?lng=" + encodeURIComponent(i18next.language);
+    popoutOriginRef.current = new URL(popoutUrl).origin;
 
     // Open the popout on the right half
     const popout = window.open(
@@ -324,7 +326,7 @@ export const ContentSharingWidget = () => {
       // Start sending init pings until popout responds with "popout-ready"
       initIntervalRef.current = setInterval(() => {
         if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
-          popoutWindowRef.current.postMessage({ type: "init" }, "*");
+          popoutWindowRef.current.postMessage({ type: "init" }, popoutOriginRef.current);
         } else {
           if (initIntervalRef.current) {
             clearInterval(initIntervalRef.current);
@@ -342,7 +344,7 @@ export const ContentSharingWidget = () => {
   // Send page/scale changes to popout via postMessage
   const sendToPopout = useCallback((message: Record<string, unknown>) => {
     if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
-      popoutWindowRef.current.postMessage(message, "*");
+      popoutWindowRef.current.postMessage(message, popoutOriginRef.current);
     }
   }, []);
 

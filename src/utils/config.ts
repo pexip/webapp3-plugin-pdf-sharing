@@ -9,7 +9,7 @@ export const CONFIG_PATH = "/config.json";
  * @property {string} plugin_id - The ID of the plugin
  */
 export interface Configuration {
-  plugin_host: string;
+  Cplugin_host: string;
   plugin_path: string;
   plugin_id: string;
   max_pdf_size_mb?: number;
@@ -56,4 +56,4 @@ export const getMaxPdfFileSize = () =>
  * If the configuration is not available, it defaults to the web path. 
  * @returns - The plugin path
  */
-export const getPluginPath = () => readConfiguration().then(config => (config?.plugin_host || getWebPath()) + (config?.plugin_path || "/"));
+export const getPluginPath = () => readConfiguration().then(config => getWebPath() + (config?.plugin_path || "/"));

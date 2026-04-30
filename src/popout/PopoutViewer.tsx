@@ -74,6 +74,9 @@ export const PopoutViewer = () => {
   // Listen for messages from the side panel via postMessage
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
+      // Only accept messages from the same origin
+      if (event.origin !== window.location.origin) return;
+
       // On first message from widget, capture its window reference
       if (event.data?.type === "init" || !widgetWindowRef.current) {
         if (event.source) {
