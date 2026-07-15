@@ -8,6 +8,9 @@ This plugin enables static content (PDF) sharing in Pexip Web App 3 conferences.
 - Upload and present PDF files in a conference
 - Side panel widget for content sharing
 - Popout window for larger PDF viewing
+- Zoom controls with a "Fit View" button that fits the page to the window,
+  automatically adapting when the window is resized
+- Share a selected area or a full-page snapshot with participants
 - Live page sharing with participants
 - Toolbar button for quick access
 

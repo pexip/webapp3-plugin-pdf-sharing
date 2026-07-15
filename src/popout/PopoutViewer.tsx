@@ -34,6 +34,8 @@ export const PopoutViewer = () => {
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [scale, setScale] = useState(1.0);
+  // The auto-computed "fit to viewport" scale, so the user can snap back to it
+  const [fitScale, setFitScale] = useState<number | null>(null);
   const [hasCapture, setHasCapture] = useState(false);
   const [isPresenting, setIsPresenting] = useState(false);
   const [shareStatus, setShareStatus] = useState<string | null>(null);
@@ -55,47 +57,26 @@ export const PopoutViewer = () => {
   const pageCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const pdfViewerRef = useRef<HTMLDivElement | null>(null);
   const selectionOverlayRef = useRef<HTMLDivElement | null>(null);
-  const widgetWindowRef = useRef<MessageEventSource | null>(null);
-  const widgetOriginRef = useRef<string>("");
+  const portRef = useRef<MessagePort | null>(null);
+  // Ensures the auto-fit scale is only applied once per loaded document
+  const hasAutoFitRef = useRef(false);
+  // The current page's original (unscaled) dimensions, so the fit scale can be
+  // recomputed whenever the window/viewer size changes.
+  const pageDimsRef = useRef<{ width: number; height: number } | null>(null);
 
-  // Send message back to the side panel via postMessage
+  // Send message back to the side panel via MessageChannel
   const sendToSidePanel = useCallback((message: Record<string, unknown>) => {
-    if (!widgetWindowRef.current || !widgetOriginRef.current) return;
-    try {
-      (widgetWindowRef.current as Window).postMessage(
-        message,
-        widgetOriginRef.current,
-      );
-    } catch {
-      // Widget window may have been closed
-    }
+    portRef.current?.postMessage(message);
   }, []);
 
-  // Listen for messages from the side panel via postMessage
+  // Listen for the initial MessageChannel port from the widget via postMessage
   useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      // Only accept messages from the same origin
-      if (event.origin !== window.location.origin) return;
-
-      // On first message from widget, capture its window reference
-      if (event.data?.type === "init" || !widgetWindowRef.current) {
-        if (event.source) {
-          widgetWindowRef.current = event.source;
-          widgetOriginRef.current = event.origin;
-        }
-      }
-
-      // Only accept messages from the known widget window
-      if (event.source !== widgetWindowRef.current) return;
-
+    const handlePortMessage = (event: MessageEvent) => {
       const { type } = event.data;
 
       switch (type) {
-        case "init":
-          // Respond to handshake
-          sendToSidePanel({ type: "popout-ready" });
-          break;
         case "load-pdf":
+          hasAutoFitRef.current = false;
           setPdfFile(event.data.pdfData);
           setPageNumber(1);
           break;
@@ -126,7 +107,25 @@ export const PopoutViewer = () => {
       }
     };
 
-    window.addEventListener("message", handleMessage);
+    const handleInitMessage = (event: MessageEvent) => {
+      // Only accept the init message from our opener
+      if (event.source !== window.opener) return;
+      if (event.data?.type !== "init") return;
+      if (!event.ports[0]) return;
+
+      // Accept the port and stop listening for further init messages
+      const port = event.ports[0];
+      portRef.current = port;
+      port.onmessage = handlePortMessage;
+
+      // Respond to handshake via the port
+      port.postMessage({ type: "popout-ready" });
+
+      // No longer need the window-level listener
+      window.removeEventListener("message", handleInitMessage);
+    };
+
+    window.addEventListener("message", handleInitMessage);
 
     // Listen for user-disconnect broadcast from the plugin
     const disconnectChannel = new BroadcastChannel(
@@ -145,16 +144,58 @@ export const PopoutViewer = () => {
     window.addEventListener("beforeunload", handleBeforeUnload);
 
     return () => {
-      window.removeEventListener("message", handleMessage);
+      window.removeEventListener("message", handleInitMessage);
       window.removeEventListener("beforeunload", handleBeforeUnload);
       disconnectChannel.close();
+      if (portRef.current) {
+        portRef.current.close();
+      }
     };
-  }, [sendToSidePanel]);
+  }, []);
 
   const onDocumentLoadSuccess = ({ numPages }: { numPages: number }) => {
     setNumPages(numPages);
     setPageNumber(1);
   };
+
+  // Compute the scale that fits the current page into the viewport, based on
+  // the live viewer size and the stored page dimensions. Returns null if the
+  // page dimensions or viewer aren't available yet.
+  const computeFitScale = useCallback(() => {
+    const viewer = pdfViewerRef.current;
+    const dims = pageDimsRef.current;
+    if (!viewer || !dims) return null;
+
+    // Account for the .popout-viewer padding (1rem on each side)
+    const padding = 32;
+    const availWidth = viewer.clientWidth - padding;
+    const availHeight = viewer.clientHeight - padding;
+    if (availWidth <= 0 || availHeight <= 0) return null;
+
+    const raw = Math.min(availWidth / dims.width, availHeight / dims.height);
+    // Clamp to sensible bounds
+    return Math.max(0.1, Math.min(raw, 3.0));
+  }, []);
+
+  // Fit the first page to the viewport so all content is visible initially
+  const onPageLoadSuccess = useCallback(
+    (page: { originalWidth: number; originalHeight: number }) => {
+      pageDimsRef.current = {
+        width: page.originalWidth,
+        height: page.originalHeight,
+      };
+      if (hasAutoFitRef.current) return;
+
+      const clamped = computeFitScale();
+      if (clamped == null) return;
+
+      hasAutoFitRef.current = true;
+      setFitScale(clamped);
+      setScale(clamped);
+      sendToSidePanel({ type: "scale-changed", scale: clamped });
+    },
+    [computeFitScale, sendToSidePanel],
+  );
 
   // Capture the visible portion of the PDF canvas as JPEG and send to side panel
   const capturePageAsJpeg = useCallback(() => {
@@ -291,13 +332,17 @@ export const PopoutViewer = () => {
     const handleResize = () => {
       updateCanScroll();
       capturePageAsJpeg();
+      // Keep the stored fit scale in sync with the new window size so the
+      // "Fit View" button reflects the current viewport.
+      const target = computeFitScale();
+      if (target != null) setFitScale(target);
     };
     window.addEventListener("resize", handleResize);
     return () => {
       clearTimeout(timer);
       window.removeEventListener("resize", handleResize);
     };
-  }, [scale, pageNumber, pdfFile, updateCanScroll, capturePageAsJpeg]);
+  }, [scale, pageNumber, pdfFile, updateCanScroll, capturePageAsJpeg, computeFitScale]);
 
   // Local navigation synced back to side panel
   const goToPrevPage = () => {
@@ -342,12 +387,26 @@ export const PopoutViewer = () => {
     [sendToSidePanel],
   );
 
+  // Snap zoom to clean 10% steps so the displayed percentage is always round,
+  // even when the initial auto-fit scale is an odd value (e.g. 73%).
+  const ZOOM_STEP = 0.1;
+
   const zoomIn = () => {
-    applyZoom(Math.min(scale + 0.2, 3.0));
+    const next = Math.floor(scale / ZOOM_STEP + 1e-6) * ZOOM_STEP + ZOOM_STEP;
+    applyZoom(Math.min(Number(next.toFixed(2)), 3.0));
   };
 
   const zoomOut = () => {
-    applyZoom(Math.max(scale - 0.2, 0.5));
+    const prev = Math.ceil(scale / ZOOM_STEP - 1e-6) * ZOOM_STEP - ZOOM_STEP;
+    applyZoom(Math.max(Number(prev.toFixed(2)), 0.5));
+  };
+
+  // Recompute the fit scale from the current window size and snap to it
+  const fitToPage = () => {
+    const target = computeFitScale();
+    if (target == null) return;
+    setFitScale(target);
+    applyZoom(target);
   };
 
   // Clear selection when page or scale changes
@@ -507,6 +566,12 @@ export const PopoutViewer = () => {
               <Button onClick={zoomIn} disabled={scale >= 3.0}>
                 +
               </Button>
+              <Button
+                onClick={fitToPage}
+                disabled={fitScale == null || scale === fitScale}
+              >
+                {t("fit_page")}
+              </Button>
             </div>
             <div className="share-group">
               {/*          <Button onClick={toggleSelectMode}>
@@ -570,6 +635,7 @@ export const PopoutViewer = () => {
                     loading={t("loading_page")}
                     devicePixelRatio={Math.max(window.devicePixelRatio || 1, 2)}
                     canvasRef={pageCanvasRef}
+                    onLoadSuccess={onPageLoadSuccess}
                     onRenderSuccess={onPageRenderSuccess}
                   />
                 </Document>

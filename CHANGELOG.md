@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Changed
+
+- "Fit View" button now recomputes the fit scale from the current window size
+  and refreshes when the window is resized, so the page always fits the current
+  viewport.
+- German translation of the fit label changed to "Ansicht anpassen"; English
+  label changed to "Fit View".
+
+## [1.0.0]
+
+### Added
+
+- Upload and present PDF files in a Pexip Web App 3 conference.
+- Side panel widget for content sharing.
+- Popout window for larger PDF viewing.
+- Zoom controls with a "Fit View" button.
+- Share a selected area or a full-page snapshot with participants.
+- Live page sharing with participants.
+- Toolbar button for quick access.
+- English and German localization.

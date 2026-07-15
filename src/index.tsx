@@ -51,3 +51,23 @@ const widget = await plugin.ui.addWidget({
 toolbarButton.onClick.add(() => {
   void widget.toggle();
 });
+
+plugin.events.conferenceStatus.add(async (status) => {
+  if (status.status.directMedia) {
+    if (toolbarButton) {
+      await toolbarButton.remove();
+      toolbarButton = null;
+    }
+  } else {
+    if (!toolbarButton) {
+      toolbarButton = await plugin.ui.addButton({
+        position: "toolbar",
+        icon: { custom: toolbarIcon },
+        tooltip: i18next.t("tooltip"),
+      });
+      toolbarButton.onClick.add(() => {
+        void widget.toggle();
+      });
+    }
+  }
+});

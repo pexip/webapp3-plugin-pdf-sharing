@@ -28,10 +28,11 @@ export const ContentSharingWidget = () => {
   const [isPopoutOpen, setIsPopoutOpen] = useState(false);
   const [maxPdfFileSize, setMaxPdfFileSize] = useState<number>(50 * 1024 * 1024);
   const popoutWindowRef = useRef<Window | null>(null);
-  const popoutOriginRef = useRef<string>("");
+  const popoutPortRef = useRef<MessagePort | null>(null);
   const initIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const shareJpegRef = useRef<() => Promise<void>>();
   const stopPresentationRef = useRef<() => Promise<void>>();
+  const handlePortMessageRef = useRef<(event: MessageEvent) => void>();
   const autoShareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isPresentingRef = useRef(isPresenting);
   isPresentingRef.current = isPresenting;
@@ -41,17 +42,19 @@ export const ContentSharingWidget = () => {
   const closePopout = useCallback(() => {
     if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
       popoutWindowRef.current.close();
-      popoutWindowRef.current = null;
-      setIsPopoutOpen(false);
     }
+    popoutWindowRef.current = null;
+    if (popoutPortRef.current) {
+      popoutPortRef.current.close();
+      popoutPortRef.current = null;
+    }
+    setIsPopoutOpen(false);
   }, []);
 
   // Close popout when the parent window is closed or navigated away
   useEffect(() => {
     const handleBeforeUnload = () => {
-      if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
-        popoutWindowRef.current.postMessage({ type: "widget-closed" }, popoutOriginRef.current);
-      }
+      popoutPortRef.current?.postMessage({ type: "widget-closed" });
       closePopout();
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
@@ -122,100 +125,81 @@ export const ContentSharingWidget = () => {
     fetchWidget();
   }, [closePopout]);
 
-  // Listen for messages from the popout window via postMessage
-  useEffect(() => {
-    const handleMessage = (event: MessageEvent) => {
-      // Only accept messages from the popout window
-      if (event.source !== popoutWindowRef.current) return;
+  // Handle messages from the popout via MessageChannel port
+  // Assigned to a ref so port.onmessage always calls the latest closure
+  handlePortMessageRef.current = (event: MessageEvent) => {
+    const { type } = event.data;
 
-      const { type } = event.data;
-
-      switch (type) {
-        case "popout-ready":
-          // Popout completed handshake — stop init pings
-          if (initIntervalRef.current) {
-            clearInterval(initIntervalRef.current);
-            initIntervalRef.current = null;
-          }
-          // Send the current PDF if we have one
-          if (pdfFile) {
-            popoutWindowRef.current?.postMessage(
-              { type: "load-pdf", pdfData: pdfFile }, popoutOriginRef.current,
-            );
-            popoutWindowRef.current?.postMessage(
-              { type: "set-page", page: pageNumber }, popoutOriginRef.current,
-            );
-            popoutWindowRef.current?.postMessage(
-              { type: "set-scale", scale }, popoutOriginRef.current,
-            );
-          }
-          // Sync presenting state
-          popoutWindowRef.current?.postMessage(
-            { type: "set-presenting-state", isPresenting }, popoutOriginRef.current,
-          );
-          // Sync current language
-          popoutWindowRef.current?.postMessage(
-            { type: "set-language", language: i18next.language }, popoutOriginRef.current,
-          );
-          setIsPopoutOpen(true);
-          break;
-        case "popout-closed":
-          setIsPopoutOpen(false);
-          popoutWindowRef.current = null;
-          break;
-        case "page-rendered":
-          // Receive cropped JPEG capture from popout (for sharing)
-          setCurrentPageJpeg(event.data.jpeg);
-          if (event.data.numPages) setNumPages(event.data.numPages);
-          // Auto-share when presenting AND live sharing is on, throttled to 500ms
-          if (isPresentingRef.current && liveSharingRef.current) {
-            if (autoShareTimerRef.current)
-              clearTimeout(autoShareTimerRef.current);
-            autoShareTimerRef.current = setTimeout(() => {
-              shareJpegRef.current?.();
-            }, 100);
-          }
-          break;
-        case "thumbnail-rendered":
-          // Receive full-page thumbnail from popout (for preview)
-          setThumbnailJpeg(event.data.jpeg);
-          if (event.data.numPages) setNumPages(event.data.numPages);
-          break;
-        case "page-changed":
-          // Popout navigated to a different page
-          setPageNumber(event.data.page);
-          break;
-        case "scale-changed":
-          // Popout changed zoom
-          setScale(event.data.scale);
-          break;
-        case "request-share":
-          // Popout requested a share — trigger it
-          shareJpegRef.current?.();
-          break;
-        case "request-stop":
-          // Popout requested stop presentation
-          stopPresentationRef.current?.();
-          break;
-        case "set-live-sharing":
-          liveSharingRef.current = event.data.liveSharing;
-          break;
-      }
-    };
-
-    window.addEventListener("message", handleMessage);
-    return () => {
-      window.removeEventListener("message", handleMessage);
-    };
-  }, [pdfFile, pageNumber, scale, isPresenting]);
+    switch (type) {
+      case "popout-ready":
+        // Popout completed handshake — stop init pings
+        if (initIntervalRef.current) {
+          clearInterval(initIntervalRef.current);
+          initIntervalRef.current = null;
+        }
+        // Send the current PDF if we have one
+        if (pdfFile) {
+          popoutPortRef.current?.postMessage({ type: "load-pdf", pdfData: pdfFile });
+          popoutPortRef.current?.postMessage({ type: "set-page", page: pageNumber });
+          popoutPortRef.current?.postMessage({ type: "set-scale", scale });
+        }
+        // Sync presenting state
+        popoutPortRef.current?.postMessage({ type: "set-presenting-state", isPresenting });
+        // Sync current language
+        popoutPortRef.current?.postMessage({ type: "set-language", language: i18next.language });
+        setIsPopoutOpen(true);
+        break;
+      case "popout-closed":
+        setIsPopoutOpen(false);
+        popoutWindowRef.current = null;
+        if (popoutPortRef.current) {
+          popoutPortRef.current.close();
+          popoutPortRef.current = null;
+        }
+        break;
+      case "page-rendered":
+        // Receive cropped JPEG capture from popout (for sharing)
+        setCurrentPageJpeg(event.data.jpeg);
+        if (event.data.numPages) setNumPages(event.data.numPages);
+        // Auto-share when presenting AND live sharing is on
+        if (isPresentingRef.current && liveSharingRef.current) {
+          if (autoShareTimerRef.current)
+            clearTimeout(autoShareTimerRef.current);
+          autoShareTimerRef.current = setTimeout(() => {
+            shareJpegRef.current?.();
+          }, 100);
+        }
+        break;
+      case "thumbnail-rendered":
+        // Receive full-page thumbnail from popout (for preview)
+        setThumbnailJpeg(event.data.jpeg);
+        if (event.data.numPages) setNumPages(event.data.numPages);
+        break;
+      case "page-changed":
+        // Popout navigated to a different page
+        setPageNumber(event.data.page);
+        break;
+      case "scale-changed":
+        // Popout changed zoom
+        setScale(event.data.scale);
+        break;
+      case "request-share":
+        // Popout requested a share — trigger it
+        shareJpegRef.current?.();
+        break;
+      case "request-stop":
+        // Popout requested stop presentation
+        stopPresentationRef.current?.();
+        break;
+      case "set-live-sharing":
+        liveSharingRef.current = event.data.liveSharing;
+        break;
+    }
+  };
 
   // Sync isPresenting state to popout whenever it changes
   useEffect(() => {
-    if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
-      popoutWindowRef.current.postMessage(
-        { type: "set-presenting-state", isPresenting }, popoutOriginRef.current,
-      );
-    }
+    popoutPortRef.current?.postMessage({ type: "set-presenting-state", isPresenting });
     // When presentation is lost (e.g. another presentation started), clean up
     if (!isPresenting) {
       liveSharingRef.current = false;
@@ -266,11 +250,7 @@ export const ContentSharingWidget = () => {
           });
 
           // Send to popout if open
-          if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
-            popoutWindowRef.current.postMessage(
-              { type: "load-pdf", pdfData }, popoutOriginRef.current,
-            );
-          }
+          popoutPortRef.current?.postMessage({ type: "load-pdf", pdfData });
         }
       };
       reader.readAsDataURL(file);
@@ -310,7 +290,7 @@ export const ContentSharingWidget = () => {
 
     const pluginPath = await getPluginPath();
     const popoutUrl = pluginPath + POPOUT_FILE + "?lng=" + encodeURIComponent(i18next.language);
-    popoutOriginRef.current = new URL(popoutUrl).origin;
+    const popoutOrigin = new URL(popoutUrl).origin;
 
     // Open the popout on the right half
     const popout = window.open(
@@ -323,10 +303,15 @@ export const ContentSharingWidget = () => {
       popoutWindowRef.current = popout;
       setIsPopoutOpen(true);
 
-      // Start sending init pings until popout responds with "popout-ready"
+      // Start sending init pings with a MessageChannel port until popout responds
       initIntervalRef.current = setInterval(() => {
         if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
-          popoutWindowRef.current.postMessage({ type: "init" }, popoutOriginRef.current);
+          // Create a fresh channel each attempt (port can only be transferred once)
+          const channel = new MessageChannel();
+          popoutPortRef.current?.close();
+          popoutPortRef.current = channel.port1;
+          channel.port1.onmessage = (e) => handlePortMessageRef.current?.(e);
+          popoutWindowRef.current.postMessage({ type: "init" }, popoutOrigin, [channel.port2]);
         } else {
           if (initIntervalRef.current) {
             clearInterval(initIntervalRef.current);
@@ -341,11 +326,9 @@ export const ContentSharingWidget = () => {
     }
   }, [widget]);
 
-  // Send page/scale changes to popout via postMessage
+  // Send page/scale changes to popout via MessageChannel
   const sendToPopout = useCallback((message: Record<string, unknown>) => {
-    if (popoutWindowRef.current && !popoutWindowRef.current.closed) {
-      popoutWindowRef.current.postMessage(message, popoutOriginRef.current);
-    }
+    popoutPortRef.current?.postMessage(message);
   }, []);
 
   // Share JPEG to presentation
