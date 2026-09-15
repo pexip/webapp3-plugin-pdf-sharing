@@ -2,21 +2,14 @@
 import "@pexip/components/dist/components.css";
 import "@pexip/components/src/fonts.css";
 import { useCallback, useEffect, useRef, useState } from "react";
+import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import { i18next, useTranslation } from "../utils/i18n";
 import "./popout.scss";
 
-// Configure PDF.js workerSrc based on environment
-if (import.meta.env.DEV) {
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-    "pdfjs-dist/build/pdf.worker.min.mjs",
-    import.meta.url,
-  ).toString();
-} else {
-  pdfjs.GlobalWorkerOptions.workerSrc = "./pdf.worker.min.js";
-}
+pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 /**
  * Message types for communication with the side panel.

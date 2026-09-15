@@ -1,8 +1,5 @@
 import { defineConfig, loadEnv } from "vite";
 import mkcert from "vite-plugin-mkcert";
-import { createRequire } from "module";
-import fs from "fs";
-import path from "path";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -82,17 +79,6 @@ export default defineConfig(({ mode }) => {
             }
             next();
           });
-        },
-      },
-      // Copy pdf.worker as .js into the build output
-      {
-        name: "copy-pdf-worker",
-        apply: "build",
-        writeBundle(options) {
-          const require = createRequire(import.meta.url);
-          const workerSrc = require.resolve("pdfjs-dist/build/pdf.worker.min.mjs");
-          const outDir = options.dir || path.resolve("dist");
-          fs.copyFileSync(workerSrc, path.join(outDir, "pdf.worker.min.js"));
         },
       },
     ],
