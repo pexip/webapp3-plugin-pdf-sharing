@@ -5,6 +5,8 @@
   "open_viewer": "PDF-Viewer öffnen",
   "focus_viewer": "Viewer fokussieren",
   "viewer_open": "Viewer geöffnet",
+  "start_presentation": "Präsentation starten",
+  "remove_all_slides": "Alle Folien entfernen",
   "stop_presentation": "Präsentation beenden",
   "last_shared": "Zuletzt geteilt",
   "upload_prompt": "Laden Sie eine PDF-Datei hoch, um zu beginnen",

@@ -5,6 +5,8 @@
   "open_viewer": "Open PDF Viewer",
   "focus_viewer": "Focus Viewer",
   "viewer_open": "Viewer open",
+  "start_presentation": "Start Presentation",
+  "remove_all_slides": "Remove All Slides",
   "stop_presentation": "Stop Presentation",
   "last_shared": "Last Shared",
   "upload_prompt": "Upload a PDF to get started",

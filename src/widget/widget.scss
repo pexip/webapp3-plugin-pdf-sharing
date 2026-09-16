@@ -68,60 +68,138 @@
     }
   }
 
-  .popout-section {
+  .presenting-section {
+    border: 2px solid #1976d2;
+    border-radius: 8px;
+    padding: 0.5rem;
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 0.5rem;
+    background: #e3f2fd;
 
-    button {
-      flex: 1;
-    }
+    .presenting-header {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
 
-    .popout-status {
-      font-size: 0.75rem;
-      color: #2e7d32;
-      white-space: nowrap;
-    }
-  }
-
-  .stop-section {
-    button {
-      width: 100%;
-    }
-  }
-
-  .thumbnail-preview {
-    border: 1px solid #ddd;
-    border-radius: 6px;
-    overflow: hidden;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
-
-    &.presenting {
-      border-color: #1976d2;
-      box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.25);
+      // Both nav buttons get the same fixed size; only the span grows
+      button {
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 2.25rem;
+        padding: 0.25rem 0.5rem;
+      }
 
       .page-info {
-        background: #e3f2fd;
-        color: #1565c0;
+        flex: 1;
+        text-align: center;
+        font-size: 0.85rem;
         font-weight: 500;
+        color: #1565c0;
       }
     }
 
-    .page-info {
-      display: block;
-      text-align: center;
-      font-size: 0.8rem;
-      color: #555;
-      padding: 0.4rem 0;
-      background: #fafafa;
-      border-bottom: 1px solid #eee;
-    }
-
-    .thumbnail-img {
+    .presenting-preview-img {
       width: 100%;
       height: auto;
       display: block;
+      border-radius: 4px;
+      border: 1px solid #90caf9;
     }
+
+    .stop-btn-wrapper button {
+      width: 100%;
+    }
+  }
+
+  // Off-screen capture canvas — invisible but still renders for JPEG extraction
+  .capture-hidden {
+    position: fixed;
+    left: -9999px;
+    top: -9999px;
+    pointer-events: none;
+    visibility: hidden;
+  }
+
+  .pages-gallery {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    .page-thumbnail {
+      position: relative;
+      cursor: pointer;
+      border: 2px solid transparent;
+      border-radius: 4px;
+      overflow: hidden;
+      transition: border-color 0.15s;
+
+      &:hover:not(.active) {
+        border-color: #90caf9;
+      }
+
+      &.active {
+        border-color: #1976d2;
+      }
+
+      .thumbnail-number {
+        position: absolute;
+        bottom: 2px;
+        right: 3px;
+        background: rgba(0, 0, 0, 0.55);
+        color: #fff;
+        font-size: 0.65rem;
+        padding: 1px 4px;
+        border-radius: 3px;
+        line-height: 1.3;
+        pointer-events: none;
+      }
+
+      .thumbnail-remove {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.45);
+        border: none;
+        border-radius: 2px;
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 0.15s;
+        color: #fff;
+        padding: 0;
+
+        svg {
+          width: 20px;
+          height: 20px;
+          fill: currentColor;
+          pointer-events: none;
+        }
+      }
+
+      &:hover .thumbnail-remove,
+      &:focus-within .thumbnail-remove {
+        opacity: 1;
+      }
+    }
+  }
+
+  .start-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+
+    button {
+      width: 100%;
+    }
+  }
+
+  .loading-text {
+    text-align: center;
+    color: #888;
+    font-size: 0.85rem;
+    padding: 1rem 0;
   }
 
   .no-pdf-message {
