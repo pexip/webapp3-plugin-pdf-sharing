@@ -105,12 +105,12 @@ export default defineConfig(({ mode }) => {
         "/api": {
           target: infinityTarget,
           changeOrigin: true,
-          secure: false,
+          secure: true,
         },
         "/webapp3": {
           target: infinityTarget,
           changeOrigin: true,
-          secure: false,
+          secure: true,
         },
       },
     },

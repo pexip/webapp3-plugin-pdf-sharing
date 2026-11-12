@@ -128,6 +128,22 @@ The `plugin_id` needs to be used in manifest.json as part of the plugin declarat
   | -------- | ------- |
   | v20.12.2 | v10.5.0 |
 
+- Create a local `.env` file from the example:
+
+```bash
+cp .env.example .env
+```
+
+- Set `VITE_INFINITY_TARGET` in `.env` to the HTTPS URL of your Pexip Infinity
+  server. The development server proxies `/api` and `/webapp3` requests to this
+  target and validates its TLS certificate. If the server uses a private or
+  self-signed certificate, configure your development environment to trust its
+  certificate rather than disabling TLS validation.
+- `VITE_DEV_SERVER_PORT` optionally changes the local development port; it
+  defaults to `5173`.
+- `.env` is ignored by Git. Do not put credentials or other secrets in `VITE_`
+  variables, as Vite may expose them to client-side code.
+
 - Install all the dependencies:
 
 ```bash
