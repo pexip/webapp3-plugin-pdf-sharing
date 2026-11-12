@@ -21,6 +21,43 @@ This plugin enables static content (PDF) sharing in Pexip Web App 3 conferences.
 3. Use the popout option for a larger view and advanced controls.
 4. Participants see the shared content in real time.
 
+## Limitations
+
+- **PDF only:** Only files with the `application/pdf` MIME type are accepted.
+  Other document formats (e.g. PowerPoint, Word, images) must be converted to
+  PDF first.
+- **File size limit:** PDFs larger than `max_pdf_size_mb` (see
+  [Configuration](#configuration)) are rejected. The default is 50 MB if the
+  option is not set; the shipped `config.json` sets it to 10 MB.
+- **One document at a time:** Uploading a new PDF replaces the current one.
+- **Still images, not video:** Content is sent to participants as JPEG frames
+  through the conference presentation API, not as a video stream. Animations,
+  embedded media, and transitions in the PDF are not reproduced.
+- **Only what's visible is shared:** A full-page snapshot captures only the
+  part of the page that is visible in the popout viewport. Scroll or use
+  "Fit View" to share the whole page.
+- **Zoom range:** Zoom is limited to 50%–300%.
+- **Popout required for presenting:** The page is rendered and captured in the
+  popout window, so the browser must allow pop-ups for the Web App 3 origin.
+  Automatic side-by-side window arrangement may be blocked by the browser;
+  in that case arrange the windows manually.
+- **No parallel screen share:** Starting a regular (WebRTC) screen share stops
+  PDF sharing and closes the popout. Another participant taking the
+  presentation floor also stops it.
+- **Not available in direct media calls:** The toolbar button is hidden when
+  the conference uses direct media.
+- **Local file only:** The PDF stays in the presenter's browser and is not
+  stored on the server. Participants see only the shared images, and the
+  document is lost when the presenter reloads or leaves the conference.
+- **Languages:** Only English and German are included.
+- **Desktop browsers only:** Mobile and tablet browsers are not supported.
+  - Area selection uses mouse events only, so selecting an area by touch does
+    not work.
+  - Mobile browsers open the popout as a separate tab rather than a window, so
+    the conference and the viewer cannot be shown side by side.
+  - Mobile browsers may throttle or suspend the background conference tab
+    while the viewer tab is active, which can delay or interrupt sharing.
+
 ## Plugin Manifest Declaration
 
 To use this plugin, add the following entry to your Web App 3 `manifest.json`:
@@ -78,6 +115,7 @@ The [config.json](./public/config.json) needs to be in the root folder of plugin
 | ----------- | --------------------------------------------------- | ------ | ------------------- |
 | plugin_path | The plugin subfolder in branding                    | string | "/plugin_folder/"   |
 | plugin_id   | The plugin id which is used to register the plugin | string | "set-volume-plugin" |
+| max_pdf_size_mb | Maximum PDF upload size in MB (default: 50)     | number | 10                  |
 
 The `plugin_id` needs to be used in manifest.json as part of the plugin declaration.
 
