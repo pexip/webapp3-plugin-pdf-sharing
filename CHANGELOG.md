@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Updated i18next, react-pdf, and sass-embedded dependencies.
 - "Fit View" button now recomputes the fit scale from the current window size
   and refreshes when the window is resized, so the page always fits the current
   viewport.
