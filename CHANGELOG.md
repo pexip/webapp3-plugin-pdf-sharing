@@ -5,24 +5,6 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Fixed
-
-- Resolve plugin URLs without query or fragment interference and restrict popout
-  navigation to HTTP(S) URLs on the widget's origin.
-- Open the sibling popout page using a fixed relative URL instead of passing
-  document-location-derived data to window navigation.
-
-### Changed
-
-- Updated i18next, react-pdf, and sass-embedded dependencies.
-- "Fit View" button now recomputes the fit scale from the current window size
-  and refreshes when the window is resized, so the page always fits the current
-  viewport.
-- German translation of the fit label changed to "Ansicht anpassen"; English
-  label changed to "Fit View".
-
 ## [1.0.0]
 
 ### Added
@@ -35,3 +17,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Live page sharing with participants.
 - Toolbar button for quick access.
 - English and German localization.
+
+### Changed
+
+- Updated i18next, react-pdf, and sass-embedded dependencies.
+- "Fit View" button now recomputes the fit scale from the current window size
+  and refreshes when the window is resized, so the page always fits the current
+  viewport.
+- German translation of the fit label changed to "Ansicht anpassen"; English
+  label changed to "Fit View".
+
+### Fixed
+
+- Resolve plugin URLs without query or fragment interference and restrict popout
+  navigation to HTTP(S) URLs on the widget's origin.
+- Open the sibling popout page using a fixed relative URL instead of passing
+  document-location-derived data to window navigation.
