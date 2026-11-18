@@ -15,6 +15,7 @@
   "upload_failed": "Upload failed: {{status}}",
   "upload_error": "Upload error",
   "popup_blocked": "Could not open popout window. Please allow popups.",
+  "invalid_popout_url": "Could not open the PDF viewer: its URL must use HTTP(S) and match the widget origin.",
   "presentation_stopped": "Presentation stopped",
   "stop_failed": "Failed to stop presentation",
   "prev": "Prev",

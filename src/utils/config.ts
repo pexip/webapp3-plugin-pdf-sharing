@@ -37,9 +37,7 @@ export const readConfiguration = async (): Promise<
  * @returns - The web path
  */
 const getWebPath = () => {
-  const webUrl = window.location.href;
-  const webPath = webUrl.substring(0, webUrl.lastIndexOf("/"));
-  return webPath;
+  return new URL(".", window.location.href).href.slice(0, -1);
 };
 
 /**

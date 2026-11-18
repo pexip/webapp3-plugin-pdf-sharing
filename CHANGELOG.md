@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Resolve plugin URLs without query or fragment interference and restrict popout
+  navigation to HTTP(S) URLs on the widget's origin.
+
 ### Changed
 
 - Updated i18next, react-pdf, and sass-embedded dependencies.

@@ -273,6 +273,24 @@ export const ContentSharingWidget = () => {
       return;
     }
 
+    const pluginPath = await getPluginPath();
+    let popoutUrl: URL;
+    try {
+      popoutUrl = new URL(pluginPath + POPOUT_FILE);
+      if (
+        !["http:", "https:"].includes(popoutUrl.protocol) ||
+        popoutUrl.origin !== window.location.origin
+      ) {
+        throw new Error("Popout URL must use HTTP(S) and match the widget origin");
+      }
+      popoutUrl.searchParams.set("lng", i18next.language);
+    } catch (error) {
+      console.error("Invalid popout URL:", error);
+      widget?.ui.showToast({ message: t("invalid_popout_url") });
+      return;
+    }
+    const popoutOrigin = popoutUrl.origin;
+
     const screenW = window.screen.availWidth;
     const screenH = window.screen.availHeight;
     const screenLeft = window.screen.availLeft ?? 0;
@@ -288,13 +306,9 @@ export const ContentSharingWidget = () => {
       // May be blocked by cross-origin restrictions in the iframe
     }
 
-    const pluginPath = await getPluginPath();
-    const popoutUrl = pluginPath + POPOUT_FILE + "?lng=" + encodeURIComponent(i18next.language);
-    const popoutOrigin = new URL(popoutUrl).origin;
-
     // Open the popout on the right half
     const popout = window.open(
-      popoutUrl,
+      popoutUrl.href,
       "pdf-viewer-popout",
       `width=${halfW},height=${screenH},left=${screenLeft + halfW},top=${screenTop},resizable=yes,scrollbars=yes`,
     );

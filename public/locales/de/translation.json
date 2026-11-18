@@ -15,6 +15,7 @@
   "upload_failed": "Upload fehlgeschlagen: {{status}}",
   "upload_error": "Upload-Fehler",
   "popup_blocked": "Popout-Fenster konnte nicht geöffnet werden. Bitte erlauben Sie Popups.",
+  "invalid_popout_url": "Der PDF-Viewer konnte nicht geöffnet werden: Seine URL muss HTTP(S) verwenden und denselben Ursprung wie das Widget haben.",
   "presentation_stopped": "Präsentation beendet",
   "stop_failed": "Präsentation konnte nicht beendet werden",
   "prev": "Zurück",
