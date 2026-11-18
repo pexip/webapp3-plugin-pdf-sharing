@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Resolve plugin URLs without query or fragment interference and restrict popout
   navigation to HTTP(S) URLs on the widget's origin.
+- Open the sibling popout page using a fixed relative URL instead of passing
+  document-location-derived data to window navigation.
 
 ### Changed
 

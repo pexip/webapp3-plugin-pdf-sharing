@@ -3,7 +3,7 @@ import "@pexip/components/dist/components.css";
 import "@pexip/components/src/fonts.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PluginWidget, registerWidget } from "@pexip/plugin-api";
-import { getWidgetId, getPluginPath, getMaxPdfFileSize } from "../utils/config";
+import { getWidgetId, getMaxPdfFileSize } from "../utils/config";
 import { i18next, useTranslation, broadcastLanguageChange } from "../utils/i18n";
 import "./widget.scss";
 
@@ -273,23 +273,13 @@ export const ContentSharingWidget = () => {
       return;
     }
 
-    const pluginPath = await getPluginPath();
-    let popoutUrl: URL;
-    try {
-      popoutUrl = new URL(pluginPath + POPOUT_FILE);
-      if (
-        !["http:", "https:"].includes(popoutUrl.protocol) ||
-        popoutUrl.origin !== window.location.origin
-      ) {
-        throw new Error("Popout URL must use HTTP(S) and match the widget origin");
-      }
-      popoutUrl.searchParams.set("lng", i18next.language);
-    } catch (error) {
-      console.error("Invalid popout URL:", error);
+    if (!["http:", "https:"].includes(window.location.protocol)) {
+      console.error("Popout URL must use HTTP(S)");
       widget?.ui.showToast({ message: t("invalid_popout_url") });
       return;
     }
-    const popoutOrigin = popoutUrl.origin;
+    const popoutUrl = "./" + POPOUT_FILE + "?lng=" + encodeURIComponent(i18next.language);
+    const popoutOrigin = window.location.origin;
 
     const screenW = window.screen.availWidth;
     const screenH = window.screen.availHeight;
@@ -308,7 +298,7 @@ export const ContentSharingWidget = () => {
 
     // Open the popout on the right half
     const popout = window.open(
-      popoutUrl.href,
+      popoutUrl,
       "pdf-viewer-popout",
       `width=${halfW},height=${screenH},left=${screenLeft + halfW},top=${screenTop},resizable=yes,scrollbars=yes`,
     );
