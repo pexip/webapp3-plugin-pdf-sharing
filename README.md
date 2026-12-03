@@ -69,7 +69,6 @@ To use this plugin, add the following entry to your Web App 3 `manifest.json`:
       "src": "https://your-server/webapp3-plugin-static-content-sharing/",
       "sandboxValues": [
         "allow-same-origin",
-        "allow-downloads",
         "allow-popups"
       ],
       "id": "webapp3-plugin-static-content-sharing"

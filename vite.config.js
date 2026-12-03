@@ -17,7 +17,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       {
         src: `https://localhost:${port}`,
-        sandboxValues: ["allow-same-origin", "allow-downloads", "allow-popups","allow-popups-to-escape-sandbox"],
+        sandboxValues: ["allow-same-origin", "allow-popups"],
         id: "webapp3-plugin-static-content-sharing",
       },
     ],
