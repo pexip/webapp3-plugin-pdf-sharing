@@ -114,7 +114,7 @@ The [config.json](./public/config.json) needs to be in the root folder of plugin
 | Property    | Description                                         | Type   | Example             |
 | ----------- | --------------------------------------------------- | ------ | ------------------- |
 | plugin_path | The plugin subfolder in branding                    | string | "/plugin_folder/"   |
-| plugin_id   | The plugin id which is used to register the plugin | string | "set-volume-plugin" |
+| plugin_id   | The plugin id which is used to register the plugin | string | "webapp3-plugin-static-content-sharing" |
 | max_pdf_size_mb | Maximum PDF upload size in MB (default: 50)     | number | 10                  |
 
 The `plugin_id` needs to be used in manifest.json as part of the plugin declaration.
