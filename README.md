@@ -125,7 +125,7 @@ The `plugin_id` needs to be used in manifest.json as part of the plugin declarat
 
   | NodeJS   | NPM     |
   | -------- | ------- |
-  | v20.12.2 | v10.5.0 |
+  | v22.19.0 | v10.9.3 |
 
 - Create a local `.env` file from the example:
 
