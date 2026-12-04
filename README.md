@@ -1,12 +1,12 @@
 
-# Webapp3 Plugin: Static Content Sharing
+# Webapp3 Plugin: PDF Sharing
 
-This plugin enables static content (PDF) sharing in Pexip Web App 3 conferences. It provides a side panel widget for uploading and presenting PDF files, with popout support for enhanced viewing and sharing.
+This plugin enables PDF sharing in Pexip Web App 3 conferences. It provides a side panel widget for uploading and presenting PDF files, with popout support for enhanced viewing and sharing.
 
 ## Features
 
 - Upload and present PDF files in a conference
-- Side panel widget for content sharing
+- Side panel widget for PDF sharing
 - Popout window for larger PDF viewing
 - Zoom controls with a "Fit View" button that fits the page to the window,
   automatically adapting when the window is resized
@@ -66,12 +66,12 @@ To use this plugin, add the following entry to your Web App 3 `manifest.json`:
 {
   "plugins": [
     {
-      "src": "https://your-server/webapp3-plugin-static-content-sharing/",
+      "src": "https://your-server/webapp3-plugin-pdf-sharing/",
       "sandboxValues": [
         "allow-same-origin",
         "allow-popups"
       ],
-      "id": "webapp3-plugin-static-content-sharing"
+      "id": "webapp3-plugin-pdf-sharing"
     }
   ]
 }
@@ -86,7 +86,7 @@ The plugin reads its configuration from `public/config.json`:
 ```json
 {
   "plugin_path": "/",
-  "plugin_id": "webapp3-plugin-static-content-sharing"
+  "plugin_id": "webapp3-plugin-pdf-sharing"
 }
 ```
 
@@ -96,7 +96,7 @@ If you deploy the plugin in a subfolder, update `plugin_path` accordingly.
 
 - Built with React, Vite, and TypeScript
 - Main entry: `src/index.tsx`
-- Widget: `src/widget/contentSharingWidget..tsx`
+- Widget: `src/widget/pdfSharingWidget.tsx`
 - Popout: `src/popout/PopoutViewer.tsx`
 
 ### Scripts
@@ -113,7 +113,7 @@ The [config.json](./public/config.json) needs to be in the root folder of plugin
 | Property    | Description                                         | Type   | Example             |
 | ----------- | --------------------------------------------------- | ------ | ------------------- |
 | plugin_path | The plugin subfolder in branding                    | string | "/plugin_folder/"   |
-| plugin_id   | The plugin id which is used to register the plugin | string | "webapp3-plugin-static-content-sharing" |
+| plugin_id   | The plugin id which is used to register the plugin | string | "webapp3-plugin-pdf-sharing" |
 | max_pdf_size_mb | Maximum PDF upload size in MB (default: 50)     | number | 10                  |
 
 The `plugin_id` needs to be used in manifest.json as part of the plugin declaration.

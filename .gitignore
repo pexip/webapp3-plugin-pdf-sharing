@@ -22,6 +22,3 @@ yarn-debug.log*
 yarn-error.log*
 dist
 dist
-
-# agent skills
-/.agents/

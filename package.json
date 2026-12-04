@@ -1,7 +1,7 @@
 {
-  "name": "webapp3-plugin-static-content-sharing",
+  "name": "webapp3-plugin-pdf-sharing",
   "version": "1.0.0",
-  "description": "A Pexip Web App 3 plugin for static content sharing",
+  "description": "A Pexip Web App 3 plugin for PDF sharing",
   "scripts": {
     "start": "vite",
     "build": "vite build"

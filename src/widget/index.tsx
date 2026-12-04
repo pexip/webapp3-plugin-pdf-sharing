@@ -1,6 +1,6 @@
 import ReactDOM from "react-dom/client";
 import { ThemeProvider } from "@pexip/components";
-import { ContentSharingWidget } from "./contentSharingWidget.";
+import { PdfSharingWidget } from "./pdfSharingWidget";
 
 const root = ReactDOM.createRoot(
   document.getElementById("root") as HTMLElement
@@ -8,6 +8,6 @@ const root = ReactDOM.createRoot(
 
 root.render(
     <ThemeProvider colorScheme="light">
-        <ContentSharingWidget />
+        <PdfSharingWidget />
     </ThemeProvider>
 );

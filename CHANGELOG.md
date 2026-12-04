@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** Renamed the plugin from `webapp3-plugin-static-content-sharing`
+  to `webapp3-plugin-pdf-sharing`. The `plugin_id` in `config.json` changed, so
+  existing Web App 3 `manifest.json` entries must be updated to the new `id`
+  (and `src` path, if the deployment folder is renamed).
+
 ### Security
 
 - Reduced the plugin `sandboxValues` to `allow-same-origin` and `allow-popups`,

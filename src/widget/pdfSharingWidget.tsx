@@ -9,7 +9,7 @@ import "./widget.scss";
 
 const POPOUT_FILE = "popout.html";
 
-export const ContentSharingWidget = () => {
+export const PdfSharingWidget = () => {
   const { t } = useTranslation();
   const [widget, setWidget] = useState<PluginWidget>();
   const [pdfFile, setPdfFile] = useState<string | null>(null);
@@ -454,7 +454,7 @@ export const ContentSharingWidget = () => {
   stopPresentationRef.current = stopPresentation;
 
   return (
-    <div className="content-sharing-container">
+    <div className="pdf-sharing-container">
       {isNativePresenting ? (
         <div className="native-presentation-banner">
           <p>{t("native_presentation_active")}</p>
